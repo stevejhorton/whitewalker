@@ -1,0 +1,41 @@
+{"ts": "2026-11-26T08:00:00", "payload": "action=needle_hit machine=\"WS0001\" user=\"user_a\" EvtTime=\"2026-11-26T08:00:00\" Label=\"wlan_disconnected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:00:04", "payload": "action=needle_hit machine=\"WS0001\" user=\"user_a\" EvtTime=\"2026-11-26T08:00:04\" Label=\"wlan_connected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:00:09", "payload": "action=needle_hit machine=\"WS0001\" user=\"user_a\" EvtTime=\"2026-11-26T08:00:09\" Label=\"net_disconnected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:00:12", "payload": "action=needle_hit machine=\"WS0001\" user=\"user_a\" EvtTime=\"2026-11-26T08:00:12\" Label=\"wlan_disconnected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:00:16", "payload": "action=needle_hit machine=\"WS0001\" user=\"user_a\" EvtTime=\"2026-11-26T08:00:16\" Label=\"wlan_connected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:00:21", "payload": "action=needle_hit machine=\"WS0001\" user=\"user_a\" EvtTime=\"2026-11-26T08:00:21\" Label=\"net_disconnected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:00:24", "payload": "action=needle_hit machine=\"WS0001\" user=\"user_a\" EvtTime=\"2026-11-26T08:00:24\" Label=\"wlan_disconnected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:00:28", "payload": "action=needle_hit machine=\"WS0001\" user=\"user_a\" EvtTime=\"2026-11-26T08:00:28\" Label=\"wlan_connected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:00:33", "payload": "action=needle_hit machine=\"WS0001\" user=\"user_a\" EvtTime=\"2026-11-26T08:00:33\" Label=\"net_disconnected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:00:36", "payload": "action=needle_hit machine=\"WS0001\" user=\"user_a\" EvtTime=\"2026-11-26T08:00:36\" Label=\"wlan_disconnected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:00:40", "payload": "action=needle_hit machine=\"WS0001\" user=\"user_a\" EvtTime=\"2026-11-26T08:00:40\" Label=\"wlan_connected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:00:45", "payload": "action=needle_hit machine=\"WS0001\" user=\"user_a\" EvtTime=\"2026-11-26T08:00:45\" Label=\"net_disconnected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:00:48", "payload": "action=needle_hit machine=\"WS0001\" user=\"user_a\" EvtTime=\"2026-11-26T08:00:48\" Label=\"wlan_disconnected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:00:52", "payload": "action=needle_hit machine=\"WS0001\" user=\"user_a\" EvtTime=\"2026-11-26T08:00:52\" Label=\"wlan_connected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:00:57", "payload": "action=needle_hit machine=\"WS0001\" user=\"user_a\" EvtTime=\"2026-11-26T08:00:57\" Label=\"net_disconnected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:01:00", "payload": "action=cpr_run_exit machine=\"WS0001\" user=\"user_a\" EvtTime=\"2026-11-26T08:01:00\" exit_reason=\"no_network_connection:no_net_transient\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:10:00", "payload": "action=needle_hit machine=\"WS0002\" user=\"user_b\" EvtTime=\"2026-11-26T08:10:00\" Label=\"net_connected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:10:03", "payload": "action=needle_hit machine=\"WS0002\" user=\"user_b\" EvtTime=\"2026-11-26T08:10:03\" Label=\"dns_timeout\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:10:06", "payload": "action=needle_hit machine=\"WS0002\" user=\"user_b\" EvtTime=\"2026-11-26T08:10:06\" Label=\"dns_timeout\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:10:09", "payload": "action=needle_hit machine=\"WS0002\" user=\"user_b\" EvtTime=\"2026-11-26T08:10:09\" Label=\"dns_timeout\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:10:12", "payload": "action=needle_hit machine=\"WS0002\" user=\"user_b\" EvtTime=\"2026-11-26T08:10:12\" Label=\"dns_timeout\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:10:15", "payload": "action=needle_hit machine=\"WS0002\" user=\"user_b\" EvtTime=\"2026-11-26T08:10:15\" Label=\"dns_timeout\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:10:18", "payload": "action=needle_hit machine=\"WS0002\" user=\"user_b\" EvtTime=\"2026-11-26T08:10:18\" Label=\"dns_timeout\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:10:21", "payload": "action=needle_hit machine=\"WS0002\" user=\"user_b\" EvtTime=\"2026-11-26T08:10:21\" Label=\"dns_timeout\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:10:23", "payload": "action=cpr_run_exit machine=\"WS0002\" user=\"user_b\" EvtTime=\"2026-11-26T08:10:23\" exit_reason=\"untrusted:off_prem_no_vpn\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:20:00", "payload": "action=needle_hit machine=\"WS0003\" user=\"user_c\" EvtTime=\"2026-11-26T08:20:00\" Label=\"dhcp_renewed\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:20:05", "payload": "action=cpr_run_exit machine=\"WS0003\" user=\"user_c\" EvtTime=\"2026-11-26T08:20:05\" exit_reason=\"vpn_connected:user_tun\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:30:00", "payload": "action=cap_portal_redirect machine=\"WS0004\" user=\"user_d\" EvtTime=\"2026-11-26T08:30:00\" url=\"x\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:30:40", "payload": "action=cap_portal_remediation_failed machine=\"WS0004\" user=\"user_d\" EvtTime=\"2026-11-26T08:30:40\" portal_type=\"x\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:30:50", "payload": "action=needle_hit machine=\"WS0004\" user=\"user_d\" EvtTime=\"2026-11-26T08:30:50\" Label=\"net_disconnected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:30:55", "payload": "action=cpr_run_exit machine=\"WS0004\" user=\"user_d\" EvtTime=\"2026-11-26T08:30:55\" exit_reason=\"untrusted:off_prem_no_vpn\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:40:00", "payload": "action=needle_hit machine=\"WS0005\" user=\"user_e\" EvtTime=\"2026-11-26T08:40:00\" Label=\"wake_from_sleep\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:40:03", "payload": "action=needle_hit machine=\"WS0005\" user=\"user_e\" EvtTime=\"2026-11-26T08:40:03\" Label=\"wlan_connect_failed\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:40:06", "payload": "action=needle_hit machine=\"WS0005\" user=\"user_e\" EvtTime=\"2026-11-26T08:40:06\" Label=\"net_disconnected\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:40:09", "payload": "action=cpr_run_exit machine=\"WS0005\" user=\"user_e\" EvtTime=\"2026-11-26T08:40:09\" exit_reason=\"no_network_connection:no_net_transient\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:50:00", "payload": "action=ise_posture_redirect machine=\"WS0006\" user=\"user_f\" EvtTime=\"2026-11-26T08:50:00\"", "extraInfo": ""}
+{"ts": "2026-11-26T08:50:04", "payload": "action=cpr_run_exit machine=\"WS0006\" user=\"user_f\" EvtTime=\"2026-11-26T08:50:04\" exit_reason=\"ise_redirect_no_posture_service:on_prem\"", "extraInfo": ""}
+{"ts": "2026-11-26T09:00:00", "payload": "action=zpa_detected machine=\"WS0007\" user=\"user_g\" EvtTime=\"2026-11-26T09:00:00\"", "extraInfo": ""}
+{"ts": "2026-11-26T09:00:02", "payload": "action=needle_hit machine=\"WS0007\" user=\"user_g\" EvtTime=\"2026-11-26T09:00:02\" Label=\"unexpected_reboot\"", "extraInfo": ""}
+{"ts": "2026-11-26T09:00:03", "payload": "action=xml_vault_failed machine=\"WS0007\" user=\"user_g\" EvtTime=\"2026-11-26T09:00:03\"", "extraInfo": ""}
+{"ts": "2026-11-26T09:00:06", "payload": "action=cpr_run_exit machine=\"WS0007\" user=\"user_g\" EvtTime=\"2026-11-26T09:00:06\" exit_reason=\"state_unknown:cpr_error\"", "extraInfo": ""}

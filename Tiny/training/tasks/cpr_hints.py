@@ -38,7 +38,8 @@ def rep(tok, lo, hi, r):
 
 
 # each pattern returns (core tokens in rough order, exit options)
-def p_ok(r):          return [], EXITS_OK
+ROUTINE = ['dhcp_renew', 'net_up', 'wifi_up', 'net_down', 'wake', 'dhcp_renew*2', 'wifi_drop', 'dns_to']
+def p_ok(r):          return [r.choice(ROUTINE) for _ in range(r.randint(0, 3))], EXITS_OK
 def p_portal(r):      return ['net_up', 'portal_redir'], ['portal_suspected:captive_portal', 'waiting_user_response:captive_portal']
 def p_aband(r):       return ['portal_redir', 'portal_fail:aband', 'net_down'], ['untrusted:off_prem_no_vpn', 'no_network_connection:no_net_transient']
 def p_lease(r):       return [rep('dhcp_renew', 5, 12, r), 'lease=%ds' % r.choice([30, 60, 90, 120, 300])], EXITS_BAD_NET[:1] + EXITS_OK[:1]
@@ -99,6 +100,7 @@ def test_sets():
         'noisy_unseen': [(digest(h, r, noise_n=r.randint(3, 4), pool=NOISE, shuffle_core=True), answer(h))
                          for h in hs for _ in range(12)],
         'no_exit': [(digest(h, r, drop_exit=True), answer(h)) for h in hs if h not in ('H00', 'H15') for _ in range(12)],
+        'healthy_routine': [(' '.join([r.choice(ROUTINE) for _ in range(r.randint(1, 3))] + ['exit=' + r.choice(EXITS_OK)]), answer('H00')) for _ in range(60)],
         'novel_unknown': [(' '.join([r.choice(RARE) for _ in range(r.randint(2, 4))] + ['exit=state_unknown:cpr_error']), answer('H99'))
                           for _ in range(60)],
     }
