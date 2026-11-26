@@ -438,7 +438,7 @@ def evaluate(task, p, cfg, quant=True, show=0):
     return res
 
 
-def train(task, steps, out, cfg, resume=None, peak=2e-3, bs=64, log_every=100, eval_every=0, seed=0):
+def train(task, steps, out, cfg, resume=None, peak=2e-3, bs=64, log_every=100, eval_every=0, seed=0, snaps=(), snap_dir='snaps'):
     if resume:
         p, cfg = load_model(resume)
     else:
@@ -465,6 +465,11 @@ def train(task, steps, out, cfg, resume=None, peak=2e-3, bs=64, log_every=100, e
     v = jax.tree_util.tree_map(jnp.zeros_like, p)
     rng = random.Random(seed)
     pool, run, t0 = [], None, time.time()
+    snaps = set(snaps)
+    if snaps:
+        os.makedirs(snap_dir, exist_ok=True)
+        if 0 in snaps:
+            save_model(p, cfg, os.path.join(snap_dir, 'step_00000.npz'))
     for s in range(steps):
         if not pool:
             pool = batches(task, rng, bs)
@@ -473,6 +478,8 @@ def train(task, steps, out, cfg, resume=None, peak=2e-3, bs=64, log_every=100, e
         lr = peak * warm * (0.03 + 0.97 * 0.5 * (1 + math.cos(math.pi * s / steps)))
         p, m, v, loss = step(p, m, v, float(s), lr, x, mask)
         run = float(loss) if run is None else 0.98 * run + 0.02 * float(loss)
+        if (s + 1) in snaps:
+            save_model(p, cfg, os.path.join(snap_dir, 'step_%05d.npz' % (s + 1)))
         if (s + 1) % log_every == 0:
             print('step %5d/%d  %5.0fs  lr %.5f  loss %.3f' % (s + 1, steps, time.time() - t0, lr, run), flush=True)
         if eval_every and (s + 1) % eval_every == 0:
@@ -502,6 +509,8 @@ def main():
     ap.add_argument('--HID', type=int, default=256)
     ap.add_argument('--ctx', type=int, default=128, help='window in symbols (stored in the model file)')
     ap.add_argument('--bytes', action='store_true', help='byte vocabulary (any data) instead of printable ASCII')
+    ap.add_argument('--snaps', default='', help='comma list of steps to save a snapshot at (0 = untrained)')
+    ap.add_argument('--snap-dir', default='snaps')
     ap.add_argument('--resume')
     ap.add_argument('--eval-every', type=int, default=0)
     ap.add_argument('--show', type=int, default=0)
@@ -512,7 +521,8 @@ def main():
         check_task(load_task(a.task))
     elif a.cmd == 'train':
         train(load_task(a.task), a.steps, a.out, dict(D=a.D, L=a.L, H=a.H, HID=a.HID, CTX=a.ctx, BYTE=a.bytes),
-              a.resume, a.lr, a.bs, eval_every=a.eval_every)
+              a.resume, a.lr, a.bs, eval_every=a.eval_every,
+              snaps=[int(x) for x in a.snaps.split(',') if x], snap_dir=a.snap_dir)
     elif a.cmd == 'eval':
         p, cfg = load_model(a.model)
         task = load_task(a.task)

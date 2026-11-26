@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tiny: where does attention look?</title>
+<style>
+body{font:15px/1.45 system-ui,sans-serif;margin:0;padding:16px;background:#fafafa;color:#222;max-width:980px}
+h1{font-size:20px;margin:0 0 6px}p{margin:6px 0}small,.note{color:#666}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center}
+button,select{font:inherit;padding:5px 10px;border:1px solid #bbb;background:#fff;border-radius:6px;cursor:pointer}
+button.on{background:#1f5fbf;color:#fff;border-color:#1f5fbf}
+#wrap{overflow:auto;border:1px solid #ddd;background:#fff;padding:8px;border-radius:6px}
+table{border-collapse:collapse;font:12px ui-monospace,Menlo,monospace}
+td{width:17px;height:17px;padding:0;text-align:center;border:1px solid #f1f1f1}
+th{font-weight:600;padding:0 3px;white-space:nowrap}
+th.col{height:20px;text-align:center}th.row{text-align:right}
+tr.q th.row{color:#1f5fbf}tr.a th.row{color:#a24a00}
+#tip{min-height:2.6em;margin-top:8px}
+</style></head><body>
+<h1>Where does attention look?</h1>
+<p>Each row is one moment: the network reads that character and predicts the next one. The cells show how much it
+listens to each earlier character (columns). Brighter = more. Blue rows are the question, orange rows are the answer being written.
+Layers are stacked (1 = first); each layer has several <b>heads</b> that look for different things.</p>
+<div class="row"><label>Question <select id="q"></select></label></div>
+<div class="row" id="layers"></div><div class="row" id="heads"></div>
+<div id="wrap"></div><p id="tip" class="note">Tap or hover a cell.</p>
+<p class="note">Model: Tiny 2.1 (366,528 parameters). Attention is only one part of each layer; a bright cell shows where it looked, not a full explanation of why the answer came out as it did.</p>
+<script>
+const DATA=/*DATA*/,LH=/*LH*/;let qi=0,layer=0,head=0;
+const $=id=>document.getElementById(id);
+DATA.forEach((d,i)=>{const o=document.createElement('option');o.value=i;o.textContent=d.q+'  ->  '+d.answer;$('q').appendChild(o)});
+$('q').onchange=e=>{qi=+e.target.value;draw()};
+function btns(id,n,cur,label,set,extra){const c=$(id);c.innerHTML='<span>'+label+'</span>';
+ for(let i=0;i<n+(extra?1:0);i++){const b=document.createElement('button');b.textContent=i<n?(i+1):'all';
+  if(i===cur)b.className='on';b.onclick=()=>{set(i<n?i:-1);draw()};c.appendChild(b)}}
+function color(v){const g=Math.pow(v,0.6);const r=Math.round(255-g*224),gg=Math.round(255-g*160),b=Math.round(255-g*20);return`rgb(${r},${gg},${b})`}
+function draw(){const d=DATA[qi],n=d.labels.length;
+ btns('layers',LH[0],layer,'Layer',v=>layer=v,false);
+ btns('heads',LH[1],head<0?LH[1]:head,'Head',v=>head=v,true);
+ const get=(i,j)=>{if(head>=0)return d.att[layer][head][i][j];let s=0;for(let h=0;h<LH[1];h++)s+=d.att[layer][h][i][j];return s/LH[1]};
+ let h='<table><tr><th></th>';for(let j=0;j<n;j++)h+='<th class="col">'+esc(d.labels[j])+'</th>';h+='</tr>';
+ for(let i=0;i<n;i++){const nxt=i+1<n?d.labels[i+1]:'';h+='<tr class="'+(i<d.nq?'q':'a')+'"><th class="row">'+esc(d.labels[i])+' &rarr; '+esc(nxt)+'</th>';
+  for(let j=0;j<n;j++){const v=j<=i?get(i,j):0;h+='<td data-i="'+i+'" data-j="'+j+'" style="background:'+(j<=i?color(v):'#fff')+'"></td>'}h+='</tr>'}
+ $('wrap').innerHTML=h+'</table>';
+ $('wrap').onmousemove=$('wrap').onclick=e=>{const t=e.target;if(t.tagName!=='TD')return;const i=+t.dataset.i,j=+t.dataset.j;if(j>i){$('tip').textContent='Cannot look ahead.';return}
+  $('tip').textContent='Reading "'+(d.labels[i]===' '?'space':d.labels[i])+'" (position '+i+'), predicting "'+(d.labels[i+1]===' '?'space':(d.labels[i+1]||''))+'": looks at "'+(d.labels[j]===' '?'space':d.labels[j])+'" (position '+j+') with '+Math.round(get(i,j)*100)+'% of its attention.'}}
+function esc(s){return (s===' '?'\u2423':s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+draw();
+</script></body></html>

@@ -1,0 +1,4 @@
+training/snaps/
+training/*.npz
+training/*.log
+__pycache__/
