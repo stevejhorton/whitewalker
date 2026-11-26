@@ -341,7 +341,7 @@ def batches(task, rng, bs):
         else:
             q, a = task.sample(rng)
             ids = qa_ids(q[:MAXQ], a)[:CTX]
-            ex.append((ids, len(q[:MAXQ]) + 1))
+            ex.append((ids, 1 if getattr(task, 'LEARN_QUESTION', False) else len(q[:MAXQ]) + 1))
     ex.sort(key=lambda e: len(e[0]))
     chunks = [ex[i:i + bs] for i in range(0, len(ex), bs)]
     rng.shuffle(chunks)

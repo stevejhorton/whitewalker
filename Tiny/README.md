@@ -12,7 +12,7 @@ Cost of a longer window: key/value cache = window x width x 2 x layers bytes (25
 
 ## Score lines (protocol-monitor mode)
     ./protomon-guard -s  < exchanges.txt        # mean_bits <TAB> max_bits <TAB> symbols <TAB> line
-    ./protomon-guard -S  < exchanges.txt        # also a row of per-symbol bits (0-9) under each line
+    ./protomon-guard -sv < exchanges.txt        # also a row of per-symbol bits (0-9) under each line
 Bits = surprise, -log2 P(symbol | earlier symbols). Low = typical for the training traffic.
 Lines longer than the window are cut (a '+' after the symbol count says so).
 

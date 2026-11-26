@@ -1,0 +1,4 @@
+{
+  "R1": {"argv": ["python3", "-c", "import sys,socket; print('host', socket.gethostname(), '| question on stdin:', sys.stdin.read().strip())"], "timeout": 10},
+  "escalate": {"argv": ["cat"], "timeout": 5}
+}

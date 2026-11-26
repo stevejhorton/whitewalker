@@ -1643,7 +1643,7 @@ static int ansi_main(void)
    finds it: every symbol is scored as -log2 P(symbol | everything before),
    starting from a line-start marker and ending with the line end.  Output:
      mean_bits <TAB> max_bits <TAB> symbols <TAB> line
-   -S also prints a row under each line with each symbol's bits (0-9, 9 = 9+).
+   -sv also prints a row under each line with each symbol's bits (0-9, 9 = 9+).
    Low = looks like what the model was trained on.  High = unusual. */
 static int score_main(int verbose)
 {
@@ -1685,6 +1685,62 @@ static int score_main(int verbose)
     }
     return 0;
 }
+
+/* PORT v3.1: candidate scoring for routers. Input line: question TAB cand1 TAB cand2 ...
+   Output line: bits(cand1|question) TAB bits(cand2|question) ...  (-log2 P of the candidate text plus its end mark).
+   Same prompt shape the trainer uses: question, separator, answer, separator. */
+static int cand_main(void)
+{
+    static char buf[MAXCTX * 4 + 4];
+    load_model(model_path);
+    alloc_memory();
+    while (fgets(buf, sizeof(buf), stdin)) {
+        char *fld[64];
+        int nf = 0, len = (int)strlen(buf), f;
+        while (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\r')) buf[--len] = 0;
+        fld[nf++] = buf;
+        for (f = 0; f < len && nf < 64; f++)
+            if (buf[f] == '\t') { buf[f] = 0; fld[nf++] = buf + f + 1; }
+        {   /* bits per character of the question itself (first char has no context and is skipped) */
+            int p = 0, i, k;
+            double qb = 0.0;
+            for (i = 0; fld[0][i] && p < CTX - 2; i++) {
+                int tk = tok_of((unsigned char)fld[0][i]);
+                if (p > 0) {
+                    double big = score[0], lse = 0.0;
+                    for (k = 1; k < VOCAB; k++) if (score[k] > big) big = score[k];
+                    for (k = 0; k < VOCAB; k++) lse += exp((double)score[k] - big);
+                    qb += (log(lse) + big - (double)score[tk]) / 0.69314718056;
+                }
+                step(tk, p++, score);
+            }
+            printf("%.3f\t", i > 1 ? qb / (i - 1) : 0.0);
+        }
+        for (f = 1; f < nf; f++) {
+            int p = 0, i, k, ok = 1;
+            double bits = 0.0;
+            for (i = 0; fld[0][i]; i++) {
+                if (p >= CTX - 2) { ok = 0; break; }
+                step(tok_of((unsigned char)fld[0][i]), p++, score);
+            }
+            if (ok) step(1, p++, score);
+            for (i = 0; ok; i++) {
+                int tk = fld[f][i] ? tok_of((unsigned char)fld[f][i]) : 1;
+                double big = score[0], lse = 0.0;
+                for (k = 1; k < VOCAB; k++) if (score[k] > big) big = score[k];
+                for (k = 0; k < VOCAB; k++) lse += exp((double)score[k] - big);
+                bits += (log(lse) + big - (double)score[tk]) / 0.69314718056;
+                if (!fld[f][i]) break;
+                if (p >= CTX - 1) { ok = 0; break; }
+                step(tk, p++, score);
+            }
+            printf("%s%.3f", f > 1 ? "\t" : "", ok ? bits : 99.0);
+        }
+        printf("\n");
+        fflush(stdout);
+    }
+    return 0;
+}
 #endif
 
 int main(int argc, char **argv)
@@ -1700,8 +1756,10 @@ int main(int argc, char **argv)
             plain = 1;
         else if (is_word(argv[i], "-s"))
             scoring = 1;
-        else if (is_word(argv[i], "-S"))
+        else if (is_word(argv[i], "-sv"))
             scoring = 2;
+        else if (is_word(argv[i], "-c"))
+            scoring = 3;
 #ifdef __TURBOC__
         else if (is_word(argv[i], "/demo") || is_word(argv[i], "-demo"))
             demo = 1;
@@ -1727,6 +1785,7 @@ int main(int argc, char **argv)
     model_path = find_model(argv[0]);
 #endif
 #ifndef __TURBOC__
+    if (scoring == 3) return cand_main();
     if (scoring) return score_main(scoring == 2);
 #else
     (void)scoring;
