@@ -31,6 +31,20 @@ Status: **a set of small, honest tests, mostly confirming known results.** It is
 | O | Suffix shapes across languages | anchor-shape method failed. After fitting a rotation (107 seed translations + self-learning, 2,400-2,800 pairs; held-out P@10 0.83-0.90 of 10,000 words) English suffix directions match foreign ones: plural 0.72 (es) / 0.60 (fr); agent 0.68 / 0.75 / 0.76 (es/fr/de); abstract noun 0.24-0.68. 7 of 10 checks ranked the right English suffix first of 17. Adverbs failed (French rank 15 of 17) | `xsuf2.py rot2.py` |
 | P | NSM semantic primes (Wierzbicka/Goddard) as "atoms": do they match better across languages? | **No.** NSM words matched worse: P@1 0.27 vs 0.62 (p<0.001); content-only 0.35 vs 0.66 (p=0.001); function-like 0.18 vs 0.29 (p=0.19, small). Controls are not matched on frequency or abstractness, so this is evidence against the simple prediction, not a verdict on the theory | `nsm.py` |
 
+
+## Later additions (same day)
+
+| # | Test | Result | Script |
+|---|------|--------|--------|
+| Q | Do languages deviate from English in culture-specific ways? | About 80% of how a language's shapes differ from English is shared by all three (deviation correlations 0.64-0.78), i.e. an English-model/corpus effect. Language-specific parts were not interpretable. Prior art: Thompson, Roberts and Lupyan 2020 (Nature Human Behaviour; 1,010 meanings, 41 languages) found alignment varies with culture, history and geography | `cult.py` |
+| R | Mother/father (Steve's prediction) | right word first of 181 in Spanish, French and German; king, queen, woman too. "child" weaker (6th es, 5th de) | `teach.py` |
+| S | German "teach" pull toward fear/pain/joy/peace | Not a hub (mean similarity rank 58 of 108). The pull comes from my translation choice: *lehren* sits near Angst/Freude/Frieden/Schmerz (0.16-0.26) while *unterrichten* sits near Schule (0.43 vs 0.28) and not near the emotion words (-0.09 to 0.04). Lesson: map each concept to all its common translations | `teach.py` |
+| T | Steve's prediction: German Eisbär sits closer to Eis and Bär than English "polar bear" to ice and bear | Not supported. Eisbär: Eis cos 0.41 rank 204, Bär 0.70 rank 4; English built vector (polar+bear): ice 0.48 rank 17, bear 0.84 rank 2 (built vector favors English on "bear"). Eisbär's nearest words are zoo animals. Eis also means ice cream | `eisbaer.py eisbaer2.py` |
+| U | Is "ice" the same shape as "Eis"? | Yes: hielo rank 1 (corr 0.81), glace rank 1 (0.81), Eis rank 2-3 (0.70) of 181-183 | `xling5.py xling6.py export3.py` |
+| V | Is Eisbär a third concept? (German shapes, spaCy lg) | Shape correlation with Bär 0.93, with Eis 0.59, with the average 0.93; random unrelated words about 0.00. Molecule score 0.73 (other German compounds 0.48-0.85). Heads dominate in 7 of 12 compounds. So Eisbär is mostly "bear" with an ice tint, not a clean third concept | `eis3.py` |
+
+Predictions made before running: Steve 0 for 2 so far (Eisbär ice and bear halves); Claude's own expectation was half wrong too (expected the ice half to support Steve).
+
 ## What this does and does not show
 
 - Relations between words sit in consistent directions, and those directions are similar across independently trained English models and across Spanish, French and German once rotated. All of that is consistent with published work.
