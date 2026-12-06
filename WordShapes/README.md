@@ -1,0 +1,97 @@
+# WordShapes: do relationships between words have reusable "shapes"?
+
+Exploratory investigation, started 2026-12-06 from a conversation between Steve Horton and Claude (Sonnet 5.5).
+Status: **a set of small, honest tests, mostly confirming known results.** It is not a novelty claim and not a paper. Numbers below are from the scripts in `scripts/`; where a script was fixed after a mistake, the corrected number is the one listed (see "Corrections").
+
+## The questions (Steve's)
+
+1. Do the *shapes* of relationships between words look the same from model to model?
+2. If so, can a trained model's relationship shapes **jumpstart** an untrained one before training (a small relative shift of the existing random weights, not copying them)?
+3. Do ideas have atom-like shapes, with larger concepts built from smaller ones, like atoms and molecules? Can we tell whether a word is an "atom" or a "molecule"?
+4. Do the atoms match across languages, so that a universal "alphabet" might exist?
+
+## Results at a glance
+
+| # | Test | Result | Script |
+|---|------|--------|--------|
+| A | Rotate GloVe-100 into fastText-300 space (50-d PCA, orthogonal Procrustes) | held-out word P@1 89.6%; controls about 0 | `align.py` |
+| B | Jumpstart a tiny transformer (d=64, 2 layers, vocab 5,000, Brown corpus, 3 seeds, 1000 steps) with embeddings whose pairwise shape matches a trained model | shape-matched starts reach random's step-500 loss in about 130-175 steps; test loss about 0.14 nats lower; scrambled-shape control = random | `prep.py prep2.py train.py analyze.py PLAN.md` |
+| C | Relation-type library (3,498 pairs, 21 types, sparse atoms) | same type across models cos 0.86 vs 0.38 for different types; 15/21 types identified across models; held-out explained variance 0.35 vs 0.22 random vs 0.32 atoms from shuffled pairs (so mostly generic geometry); composition ("soup") not supported | `collect.py library.py extras.py` |
+| D | One-word primitives (hand-written pairs) | plural, past, more, most, maker are tight (within-type agreement 0.5-0.86); opposite, part, cause, tool are loose (0.06-0.25); held-out classification 71% (GloVe), 76% (fastText), 77% (GloVe to fastText) vs 8% chance | `prim.py` |
+| E | "Molecule score" = cos(word, v(a)+v(b)) | true compounds 0.45/0.52 (GloVe/fastText) vs accidental splits 0.10/0.14 vs random about 0; model scores correlate r=0.83 | `mol.py` |
+| F | Base + extension (car -> cars vs car -> carpet) | real extensions stay close to the base (cos 0.63 for -s); spelling-only ones do not (0.17); car/cars 0.80, car/carpet 0.12 (GloVe) | `ext.py` |
+| G | Blind labelling of 80 base+extension pairs, labels written before scores | AUC 0.95 (GloVe 0.93, fastText 0.94); naive baselines 0.72 (extension length), 0.83 (base length). Full vocabulary: 7,772 pairs from 1,638 bases | `enumext.py score.py full.py` |
+| H | Suffix-direction filter + dance/dancer fix | accuracy 0.82 -> 0.86 after mapping dropped-e spellings; dance->dancer matches teach->teacher (direction cos 0.81 GloVe, 0.94 fastText; same offset length) | `filt.py dancer.py` |
+| I | Suffix directions predict derived words (top-10 of ~24k, GloVe) | -est 0.87 (random-direction control 0.07), -ness 0.64 (0.00), -ed 0.59 (0.17); -s and -es add little over the control | `sufx.py` |
+| J | "-er" is two shapes | agent direction vs comparative direction cos 0.16 (GloVe) / 0.30 (fastText); unsupervised 2-means matches my seeds 100%; right sub-direction top-10 0.53/0.90 vs mixed -er 0.12/0.25 | `er.py er2.py` |
+| K | Does "smaller" go the opposite way from "bigger"? | no: big->bigger and small->smaller directions cos 0.88/0.89; pole-axis part only 0.13 of 0.55 | `scale.py` |
+| L | Cross-language shapes: similarity to about 110 translated anchor words, English vs Spanish/French/German (spaCy md, independently trained) | right translation first for 71% / 73% / 63% of about 139 words (chance 0.7%); hurt and pain first in all three languages; large and small do not match as single words | `xling.py` |
+| M | Polysemy vs mismatch | WordNet sense count vs mean rank rho=0.26 overall, mostly verbs (0.36); about nothing for nouns/adjectives; most many-sense words still matched | `poly.py` |
+| N | Zoom out: 13 hand-made groups | right group first for 85-92% (but only 13 choices, so not comparable to L); size-and-speed correlation 0.64-0.72 vs best wrong group 0.49-0.59 | `poly.py export2.py` |
+| O | Suffix shapes across languages | anchor-shape method failed. After fitting a rotation (107 seed translations + self-learning, 2,400-2,800 pairs; held-out P@10 0.83-0.90 of 10,000 words) English suffix directions match foreign ones: plural 0.72 (es) / 0.60 (fr); agent 0.68 / 0.75 / 0.76 (es/fr/de); abstract noun 0.24-0.68. 7 of 10 checks ranked the right English suffix first of 17. Adverbs failed (French rank 15 of 17) | `xsuf2.py rot2.py` |
+| P | NSM semantic primes (Wierzbicka/Goddard) as "atoms": do they match better across languages? | **No.** NSM words matched worse: P@1 0.27 vs 0.62 (p<0.001); content-only 0.35 vs 0.66 (p=0.001); function-like 0.18 vs 0.29 (p=0.19, small). Controls are not matched on frequency or abstractness, so this is evidence against the simple prediction, not a verdict on the theory | `nsm.py` |
+
+## What this does and does not show
+
+- Relations between words sit in consistent directions, and those directions are similar across independently trained English models and across Spanish, French and German once rotated. All of that is consistent with published work.
+- Grammatical relations (plural, past, comparative, agent, abstract noun) are crisp. Meaning relations (opposite, part, cause, tool) are blurry: no single arrow describes them.
+- A decent atom/molecule signal exists: real extensions stay near the base word and share a suffix direction; spelling accidents do not. Function words behave as atoms (never real bases for the words that contain them). It is a group-level signal, not a per-word verdict.
+- The concept-first reading holds up: "-er" splits into agent and comparative shapes, and "smaller" is "more small", not a reversed direction.
+- The jumpstart result is narrow: a tiny model, embedding layer only, one corpus. It says nothing yet about real language models at scale.
+- The NSM test did not find that "universal primes" are the crispest shapes in this method.
+
+## Corrections log (mistakes made along the way)
+
+- The first "C" condition replaced embeddings instead of nudging random ones as Steve described; added conditions P (rotate) and M (nudge toward shape).
+- Relation-type chance level was printed as 0.6% (divided by 14); correct value is 9.0%.
+- "peanut" (pea + nut) was put in the accidental-split list; it is a real compound. Moved before the reported numbers.
+- The filter did not handle dropped-e spellings (dance -> dancer, promise -> promised); fixed (accuracy 0.82 -> 0.86).
+- A single random-rotation control gave rank 1 by luck; replaced by 300 random rotations.
+- Group-match numbers changed when masking became stricter (earlier 0.52-0.67 vs 0.39-0.47; now 0.64-0.72 vs 0.49-0.59). The later numbers are the ones in the table and on the page.
+- Steve called A and B "proved". They are narrow demonstrations.
+- A script named `enum.py` shadowed Python's standard library; renamed `enumext.py`.
+
+## Prior art (quick search, not a full review)
+
+- Natural Semantic Metalanguage, Wierzbicka and Goddard: about 65 proposed universal semantic primes; Leibniz's "alphabet of human thoughts".
+- Mikolov, Yih, Zweig 2013, linguistic regularities as vector offsets.
+- Mikolov et al. 2013, Conneau et al. 2018 (MUSE, word translation without parallel data), Soegaard et al. 2018 (limits, worse on morphologically rich languages).
+- Moschella et al. 2023, relative representations (similarity to anchors as representation).
+- Huh et al. 2024, the Platonic Representation Hypothesis.
+- Also noted earlier: Relational Knowledge Distillation, Similarity-Preserving KD, Weight Selection, Mimetic Initialization (related initialization/transfer work).
+
+What I did not find in the search (absence in a short search is not evidence of absence): the extension-cosine atom/molecule score, the -er agent/comparative split measured this way, and the single-word vs group comparison across languages.
+
+## Limits
+
+- Translations (about 180 words x 3 languages) were written by hand, one word per concept.
+- Spanish/French/German vectors in the word test are small pruned sets (20,000 words) trained on news; English is GloVe (different corpus). Suffix tests use the larger 500,000-vector models.
+- fastText builds vectors partly from letter chunks, so suffix results are easier there; GloVe is the cleaner test.
+- Many test lists are hand-picked and small (10-30 pairs per type). The 80-pair blind sample's cutoff (0.22) was tuned on the same sample.
+- Group lists (3-12 words) were hand-made.
+
+## Open next steps
+
+1. Pairs designed for composition (capital-of plus nationality adjective, plural plus gender) to test whether offsets add.
+2. Matched controls for the NSM test (same frequency and abstractness as the primes), and more than 40 primes.
+3. Layer-wise probing on a small pretrained language model (relations across layers, training-order effects); the sandbox could not download these, so this needs a local run.
+4. Jumpstart with a hidden-layer (not just embedding) similarity target; longer training; bigger corpus.
+5. Why adverbs fail across languages (-ly vs -mente/-ment): different part of speech behaviour, or the alignment?
+
+## Reproducing
+
+Python 3.13, numpy, scipy, scikit-learn, jax, spacy 3.8, playwright (only for page screenshots). Scripts are written to run from one working directory (they `exec` each other's front halves). Data pulled from:
+
+- GloVe `glove-wiki-gigaword-100` and fastText `fasttext-wiki-news-subwords-300`: gensim-data GitHub releases, top 50,001 lines (word2vec text format) saved as `glove100.txt`, `ft300.txt`.
+- Brown corpus and WordNet 3.0: `nltk_data` zips from raw.githubusercontent.com (the NLTK downloader was blocked in the sandbox).
+- Google analogy file `questions-words.txt`: from the gensim package.
+- spaCy `es/fr/de_core_news_md` and `_lg` 3.8.0: GitHub release wheels (explosion/spacy-models).
+
+Rough order: `align.py` -> `prep.py` -> `prep2.py` -> `train.py` -> `analyze.py` (B); `collect.py` -> `library.py` -> `extras.py` (C); `prim.py`, `mol.py`, `ext.py` (D-F); `enumext.py` -> `score.py` -> `full.py` -> `filt.py` -> `dancer.py` (G-H); `sufx.py`, `er.py`, `er2.py`, `scale.py` (I-K); `xling.py` -> `poly.py` -> `xsuf2.py` -> `rot2.py` -> `nsm.py` (L-P). `export.py` and `export2.py` build the data for the cross-language page.
+
+## Files
+
+- `PLAN.md`: preregistered plan for the jumpstart experiment, plus recorded deviations.
+- `scripts/`: all analysis scripts. Most start with a docstring stating the hypotheses written before running.
+- `results/`: `metrics.json`, `library.json`, `fingerprints.json`, `prim.json`, `xling_view2.json`, `train_runs/` (loss curves per condition and seed).
+- `pages/`: interactive self-contained pages: `alignment_3d.html` (two words rotated into alignment), `relation_glyphs.html` (relation-type fingerprints), `cross_language_shapes.html` (word and group shapes in four languages).
