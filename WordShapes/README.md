@@ -65,6 +65,8 @@ Status: **a set of small, honest tests, mostly confirming known results.** It is
 
 | AJ | Bit accounting for learned hot links (same 1,397 concrete concepts; learned code d numbers x b bits vs plain truncated definition, held-out concepts) | Plain wins from 16 bits up: at 32 bits plain keeps 0.66 of the definition vs 0.34 learned; at 48 bits 0.89 vs 0.36; at 64 bits 0.97 vs 0.43. Only at 8 bits does the learned code win (0.10 vs 0.00; one plain word costs about 9 bits). Quantizing the code to 4 bits costs under 0.02 (P2 held). Definitions cost 44 bits on average (7.5 kB for all); the encoder+decoder is 1,087 kB, 145x larger (P3 held). My P1 (plain wins at every budget) failed only at 8 bits. So the gain from a "hot link" is reuse (a symbol is an index of about 10 bits that replaces a 44-bit definition after the second use), not geometric compression of new ideas | `hot3.py` |
 
+| AK | Autonomous single shape: a new 100-number vector (same size and space as every word) made from a definition by a learned map (ridge on the mean definition vector, 3,065 WordNet nouns, 80/20) | Held-out median rank 297 of 20,000 (plain sum 688; concrete only 335 vs 795), P@1 1.1%, P@100 32%, but top-10 neighbour overlap with the true word only 0.06 and cosine to the true vector 0.36 (random control 0.00). Predictions held (median <300 only just). A definition alone puts a new vector in the right region but not on the word; a usable autonomous shape probably needs usage (contexts) or training through a frozen model | `hot4.py` |
+
 Predictions made before running: Steve 0 for 2 so far (Eisbär ice and bear halves); Claude's own expectation was half wrong too (expected the ice half to support Steve).
 
 ## What this does and does not show
