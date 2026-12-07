@@ -51,6 +51,8 @@ Status: **a set of small, honest tests, mostly confirming known results.** It is
 
 | AB | Does quantization damage shapes (GloVe-100, per-dimension uniform, embedding only)? | Shape score 0.999 (8 bits), 0.992 (4), 0.968 (3), 0.849 (2), 0.712 (1). Top-10 neighbour overlap 0.97/0.89/0.80/0.56/0.43. Tight relations keep 0.98 of their agreement at 4 bits, 0.72 at 2; loose relations 1.00 and 0.67, so atoms are not specially protected (my second prediction failed; loose ones sit near the noise floor). Weights and activations not tested | `quant.py` |
 
+| AC | Can shapes break a model out of a training hole? (tiny model, 2 seeds; damage at step 300, then 600 steps) | Hole A (embedding table squashed to 3 components, val loss 6.1): putting the shape layout back recovers to the undamaged curve (5.19-5.20 vs 5.20 at +300; 5.14 at +600); doing nothing stays 0.16-0.18 behind (5.37, 5.26 at +600); the shape penalty alone halves the gap (5.27 at +300, 5.18 at +600), just short of my 0.10 threshold (0.099, 0.098). Hole B (attention weights re-drawn): barely a hole (5.44 right after, recovers by itself); reset does nothing, penalty ends 0.03 better than doing nothing and also better than the undamaged run, i.e. the regularizer effect from X, not an escape. Prediction H1 narrowly failed, H2 narrowly failed by the same 0.03, H3 held. Weak test of B; real plateaus (e.g. before attention learns context) not tested | `escape.py` |
+
 Predictions made before running: Steve 0 for 2 so far (Eisbär ice and bear halves); Claude's own expectation was half wrong too (expected the ice half to support Steve).
 
 ## What this does and does not show
