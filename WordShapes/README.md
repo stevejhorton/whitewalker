@@ -61,6 +61,8 @@ Status: **a set of small, honest tests, mostly confirming known results.** It is
 
 | AH | "Hot link" test: does the summed shape of a dictionary definition land on its word? (2,834 WordNet nouns, GloVe-100, 20,000-word ranking) | Median rank 738 of 20,000 (shuffled control 7,482); P@1 0.4%, P@10 4.9%, P@100 20.7% (control 1.0%). My predictions: median under 100 (failed); longer glosses land worse (mild: 734, 677, 988, 1,726 by length bin; Spearman 0.02, mostly no). So a definition's sum lands in the right neighbourhood but is lossy; a usable "hot link" needs a learned codebook or dictionary, not just a sum of atoms | `hot.py` |
 
+| AI | Learned "hot links" for concrete nouns (1,397 WordNet concrete concepts, definitions of about 5 words from a 1,020-word vocabulary; autoencoder with a d-number code; 2 seeds; 80/20 split) | A: summed-definition shape ranks the headword at median 833 of 20,000 for concrete nouns (all nouns 738), so my prediction (<400, names were the problem) failed. B: baseline (most common words) 0.07 R-precision on held-out concepts; held-out R-precision 0.10 (d=2), 0.11 (4), 0.23 (8), 0.40 (16), 0.54 (32), 0.60 (64); fully-right (>=0.8) only 0.5% to 17.5%; train R-precision 1.00 from d=8 (memorized). Predictions B1-B3 held. Caveat: d counts numbers, not bits; a 5-word definition from a 1,020-word vocabulary is about 40 bits, less than 8 numbers hold, so this is not yet a density gain, and the decoder stores the dictionary | `hot2.py` |
+
 Predictions made before running: Steve 0 for 2 so far (Eisbär ice and bear halves); Claude's own expectation was half wrong too (expected the ice half to support Steve).
 
 ## What this does and does not show
