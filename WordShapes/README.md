@@ -53,6 +53,8 @@ Status: **a set of small, honest tests, mostly confirming known results.** It is
 
 | AC | Can shapes break a model out of a training hole? (tiny model, 2 seeds; damage at step 300, then 600 steps) | Hole A (embedding table squashed to 3 components, val loss 6.1): putting the shape layout back recovers to the undamaged curve (5.19-5.20 vs 5.20 at +300; 5.14 at +600); doing nothing stays 0.16-0.18 behind (5.37, 5.26 at +600); the shape penalty alone halves the gap (5.27 at +300, 5.18 at +600), just short of my 0.10 threshold (0.099, 0.098). Hole B (attention weights re-drawn): barely a hole (5.44 right after, recovers by itself); reset does nothing, penalty ends 0.03 better than doing nothing and also better than the undamaged run, i.e. the regularizer effect from X, not an escape. Prediction H1 narrowly failed, H2 narrowly failed by the same 0.03, H3 held. Weak test of B; real plateaus (e.g. before attention learns context) not tested | `escape.py` |
 
+| AD | Chinese and Korean shapes vs English (Steve: 'I assume so'; spaCy zh_core_web_lg 500k and ko_core_news_lg 200k vectors, same method as L, 139 words, no rotation) | Right translation first: Chinese 36%, Korean 26% (chance 0.7%); top-5 61% / 53%; top-10 73% / 63%. Lower than es/fr/de (63-73%). Nouns beat verbs/adjectives in both (44% vs 28%; 31% vs 20%). Pain ranked 3rd in both; hurt 29th zh, 5th ko; large 43rd / 37th (hard in every language). Confounds: my single translations (Korean homographs such as 새 bird/new, 말 horse/speech, 눈 snow/eye), different corpora, Chinese word segmentation, larger vector sets than es/fr/de. The size of the gap is unsettled; same-corpus vectors needed | `xzhko.py` |
+
 Predictions made before running: Steve 0 for 2 so far (Eisbär ice and bear halves); Claude's own expectation was half wrong too (expected the ice half to support Steve).
 
 ## What this does and does not show
@@ -89,6 +91,7 @@ What I did not find in the search (absence in a short search is not evidence of 
 ## Limits
 
 - Translations (about 180 words x 3 languages) were written by hand, one word per concept.
+- Chinese and Korean (row AD) use spaCy zh_core_web_lg / ko_core_news_lg wheels (GitHub releases), loaded as vocab only (`Vocab().from_disk`) so no tokenizer packages are needed.
 - Spanish/French/German vectors in the word test are small pruned sets (20,000 words) trained on news; English is GloVe (different corpus). Suffix tests use the larger 500,000-vector models.
 - fastText builds vectors partly from letter chunks, so suffix results are easier there; GloVe is the cleaner test.
 - Many test lists are hand-picked and small (10-30 pairs per type). The 80-pair blind sample's cutoff (0.22) was tuned on the same sample.
