@@ -49,6 +49,8 @@ Status: **a set of small, honest tests, mostly confirming known results.** It is
 | Z | Shape of "thing" over 44 noun anchors | Closest love .55, time .49, man .49, life .48, word .42; farthest river, sea, sun, mountain. Abstract/time nouns 0.34 vs concrete 0.21 (GloVe). Profile GloVe vs fastText 0.71 (typical 0.69); French *chose* rank 1 of 1,201, Spanish *cosa* 5, German *Ding* 10 | `thing.py` |
 | AA | Remove the "thing" direction, does cross-model matching improve? | No (my prediction was wrong). P@1 0.507 -> 0.516, same as a random frequency-near word (mean 0.526, range 0.48-0.59). Removing the top principal component helps more (0.567); "thing" overlaps it (cos 0.40 GloVe, 0.23 fastText) | `thing2.py` |
 
+| AB | Does quantization damage shapes (GloVe-100, per-dimension uniform, embedding only)? | Shape score 0.999 (8 bits), 0.992 (4), 0.968 (3), 0.849 (2), 0.712 (1). Top-10 neighbour overlap 0.97/0.89/0.80/0.56/0.43. Tight relations keep 0.98 of their agreement at 4 bits, 0.72 at 2; loose relations 1.00 and 0.67, so atoms are not specially protected (my second prediction failed; loose ones sit near the noise floor). Weights and activations not tested | `quant.py` |
+
 Predictions made before running: Steve 0 for 2 so far (Eisbär ice and bear halves); Claude's own expectation was half wrong too (expected the ice half to support Steve).
 
 ## What this does and does not show
@@ -95,7 +97,7 @@ What I did not find in the search (absence in a short search is not evidence of 
 1. Pairs designed for composition (capital-of plus nationality adjective, plural plus gender) to test whether offsets add.
 2. Matched controls for the NSM test (same frequency and abstractness as the primes), and more than 40 primes.
 3. Layer-wise probing on a small pretrained language model (relations across layers, training-order effects); the sandbox could not download these, so this needs a local run.
-4. **Scale test (`scripts/scale_test.py`, for a local run):** does the shape-start lead shrink to zero with a bigger model and many more steps? In the tiny runs the lead fell from 0.56 nats (step 50) to 0.14 (step 1,000). Pre-registered hypotheses are in the script header. Also: a hidden-layer (not just embedding) similarity target.
+4. **Scale test (`scripts/scale_test.py`, for a local run):** does the shape-start lead shrink to zero with a bigger model and many more steps? In the tiny runs the lead fell from 0.56 nats (step 50) to 0.14 (step 1,000). Pre-registered hypotheses are in the script header. Also: a hidden-layer (not just embedding) similarity target; quantizing weights and activations, not just embeddings; word-level fMRI comparison (Pereira et al. 2018 data, representational similarity) for atoms versus molecules; a way to inject shapes when the two models use different subword tokenizers.
 5. Why adverbs fail across languages (-ly vs -mente/-ment): different part of speech behaviour, or the alignment?
 
 ## Reproducing
