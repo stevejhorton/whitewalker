@@ -43,6 +43,12 @@ Status: **a set of small, honest tests, mostly confirming known results.** It is
 | U | Is "ice" the same shape as "Eis"? | Yes: hielo rank 1 (corr 0.81), glace rank 1 (0.81), Eis rank 2-3 (0.70) of 181-183 | `xling5.py xling6.py export3.py` |
 | V | Is Eisbär a third concept? (German shapes, spaCy lg) | Shape correlation with Bär 0.93, with Eis 0.59, with the average 0.93; random unrelated words about 0.00. Molecule score 0.73 (other German compounds 0.48-0.85). Heads dominate in 7 of 12 compounds. So Eisbär is mostly "bear" with an ice tint, not a clean third concept | `eis3.py` |
 
+| W | Steve's idea: freeze the shape layout, train only the middle (tiny model, 3 seeds) | Frozen shape layout 5.63 test loss vs frozen random 7.47 and frozen scrambled 7.28 (both worse than the 6.03 most-common-word baseline, so the frozen controls are handicapped). But 0.50 worse than the trainable shape start (5.13) and worse than a free random start (5.27). Orthogonal ("shape-preserving") middle init did nothing (5.629 vs 5.631). My pre-registered H2 and H3 failed | `train2.py` |
+| X | Overlay shapes, train everything, with a shape-keeping penalty (2 seeds; seed 1 stopped for time) | Free training bends the shapes: shape score 0.97 -> 0.64. Strong penalty (lam 300): 0.95 kept, loss 5.128 vs 5.131 free. Light penalty (lam 30): 0.87 kept, loss 5.101 (best, 0.03 better). Random start + penalty: shape 0.00 -> 0.95, loss 5.153 vs free random 5.275. Only the embedding layer is constrained; targets come from models trained on far more text | `train3.py` |
+| Y | Is "thing" a hub? (Steve's idea: concepts that touch all shapes) | Mild. N10 (appearances in others' top-10) beats 82-97% of frequency-matched words in GloVe, but "something", "object", "entity" do not in fastText. Mean cosine to 44 noun anchors beats 93-94% of controls | `hub2.py` |
+| Z | Shape of "thing" over 44 noun anchors | Closest love .55, time .49, man .49, life .48, word .42; farthest river, sea, sun, mountain. Abstract/time nouns 0.34 vs concrete 0.21 (GloVe). Profile GloVe vs fastText 0.71 (typical 0.69); French *chose* rank 1 of 1,201, Spanish *cosa* 5, German *Ding* 10 | `thing.py` |
+| AA | Remove the "thing" direction, does cross-model matching improve? | No (my prediction was wrong). P@1 0.507 -> 0.516, same as a random frequency-near word (mean 0.526, range 0.48-0.59). Removing the top principal component helps more (0.567); "thing" overlaps it (cos 0.40 GloVe, 0.23 fastText) | `thing2.py` |
+
 Predictions made before running: Steve 0 for 2 so far (Eisbär ice and bear halves); Claude's own expectation was half wrong too (expected the ice half to support Steve).
 
 ## What this does and does not show
@@ -89,7 +95,7 @@ What I did not find in the search (absence in a short search is not evidence of 
 1. Pairs designed for composition (capital-of plus nationality adjective, plural plus gender) to test whether offsets add.
 2. Matched controls for the NSM test (same frequency and abstractness as the primes), and more than 40 primes.
 3. Layer-wise probing on a small pretrained language model (relations across layers, training-order effects); the sandbox could not download these, so this needs a local run.
-4. Jumpstart with a hidden-layer (not just embedding) similarity target; longer training; bigger corpus.
+4. **Scale test (`scripts/scale_test.py`, for a local run):** does the shape-start lead shrink to zero with a bigger model and many more steps? In the tiny runs the lead fell from 0.56 nats (step 50) to 0.14 (step 1,000). Pre-registered hypotheses are in the script header. Also: a hidden-layer (not just embedding) similarity target.
 5. Why adverbs fail across languages (-ly vs -mente/-ment): different part of speech behaviour, or the alignment?
 
 ## Reproducing
