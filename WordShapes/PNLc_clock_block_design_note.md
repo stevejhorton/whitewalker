@@ -1,6 +1,6 @@
 # PNLc clock block: design note (simulation-backed, 2026-12-08)
 
-Status: ideas plus behavioural simulations only. Nothing here has been built or simulated at circuit level. All noise models are simple (independent Gaussian). Results are rows AS to AZ in `README.md`; scripts are in `scripts/`.
+Status: ideas plus behavioural simulations only. Nothing here has been built or simulated at circuit level. All noise models are simple (independent Gaussian). Results are rows AS to BM in `README.md`; scripts are in `scripts/`.
 
 ## The idea
 Represent a number as the positions of several small "clock" hands, one per modulus (a residue number system). Each clock is a pair of analog signals (cos, sin) whose phase is the residue mod T. Adding is rotation, so the modulo is free. The helix papers show that language models already do something like this for addition (Kantamneni and Tegmark, arXiv 2502.00873: periods 2, 5, 10, 100; Zhou et al. on Fourier features of number tokens).
@@ -95,3 +95,12 @@ Rough counts for 5 operands, about 15 bits (`blockcount.py`, assumes m*m switche
 - Two complementary tools: copies plus voting fix independent noise; full differential fixes shared (common-mode) noise. Chain, sigma 0.12 rad, whole-vector exact: if 90% of the variance is shared, single-ended 5-copy vote only reaches 62-65%, but differential with even 6 dB rejection (kappa 0.5) gives 100% with a single copy. If the noise is all independent, differential does nothing and the vote gives 99.7%.
 - The real split between shared and independent noise is unknown here and must be measured on hardware or from a circuit simulation. kappa and rho are assumptions.
 - KCL vote: summing the copies' detector lines onto one line per candidate and picking the largest works if noise on each summed line stays below about 0.5 of one copy's vote (about 0.1 of the full 5-copy signal) for 673 lines; at 1.0 it collapses (22%).
+
+## Smaller clocks and snapping less (row BM)
+- Do larger clocks inject more noise? It depends on the noise model, which is a hardware question. If noise is fixed in radians per add (a dial: margin pi/m shrinks as m grows), large clocks do err more. If noise is fixed in level steps (a ladder: every clock has a 0.5-step margin), they do not.
+- Task A (weights -3..3, span 673), whole-vector exact, sigma90 = per-add noise at which exactness drops to 90%. Radian model: baseline [5,7,8,9,11] 0.102; [3,5,7,8] 0.107; [3,4,5,7,8] 0.114. Step model: baseline 0.114; the small sets 0.099-0.100, i.e. worse, because they lose the redundancy that corrects a single wrong clock.
+- Ternary weights (span 225) allow max modulus 7: [3,4,5,7] radian model 0.126 vs baseline 0.111 (+14%); step model 0.100 vs 0.125 (-20%).
+- Going smaller is blocked by the coprime limit: moduli need lcm >= span, and coprime small moduli run out. Max modulus 7 only works if span <= 420; [3,4,5,7] on task A aliases (87.7% noise-free).
+- A cheap redundant clock (4 alongside 8) helped in the radian model (78.5% vs 66.2% at 0.12 without it).
+- Snapping less: in a tree the noise at a snap site is the sum of every add below it, variance (2^g-1) per add noise, not sqrt(k). Measured sigma90 per add falls to about 0.63x (snap every 2 levels), 0.45x (3,1) and 0.33x (all 4). Snap sites per clock fall 15, 5, 3, 1. If per-add noise is kT/C limited (C proportional to 1/sigma^2), capacitance per add rises about 2.4x, 4.7x and 8x. So snapping less trades converters for capacitance; it does not save capacitance. (My earlier note that 'about 7 ops between snaps' was wrong for a tree.)
+- Caveats: one weight draw per run, 400 trials (+-3 points), interpolated sigma90, both noise models are assumptions, no circuit-level cost.
