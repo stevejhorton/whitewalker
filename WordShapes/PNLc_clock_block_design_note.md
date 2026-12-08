@@ -85,3 +85,8 @@ Rough counts for 5 operands, about 15 bits (`blockcount.py`, assumes m*m switche
 ## What the switches physically are (answer to a question, not simulated)
 - Switch-add mod m: out_k = OR over (a+b = k mod m) of (A_a AND B_b), signals are one-hot logic levels. Options: standard CMOS logic (AND/OR or AOI cells, about 4-8 transistors per term), pass-transistor or transmission-gate rotators (A_a opens a gate that routes B's lines rotated by a; 1-2 transistors per switch), or current steering. Clock tiles use only digital-style transistor switches, not analog multipliers; the earlier Gilbert-cell idea (about 6 transistors, analog precision needed) is not needed once everything snaps to one-hot.
 - So the live part is active CMOS (switches, winner-take-all comparators); the passive part is the fixed weight wiring and the matched-filter crossbar. This moves away from a fully passive tile; the KCL-fold route (BI) still needs comparators.
+
+## Parallel copies and voting (row BK)
+- Run each layer as c independent copies and take the value most copies agree on. Chain of two layers, whole-vector exact: 0.12 rad: single 45.8%, vote c=3 94.5%, vote c=5 99.6%; 0.15 rad: vote c=5 46.1%. Flag-and-redo using the detector's own confidence barely helps (70.9% at c=3, 0.12): a wrong value that matches K-1 clocks looks confident. Agreement between copies is the useful signal.
+- Possible implementation: sum the copies' detector lines by KCL onto one shared line per candidate, then one winner-take-all (untested at circuit level). Cost c x tiles per protected layer, no extra time. Needs independent noise between copies.
+- Buys roughly 0.02-0.03 rad of noise tolerance for 3-5x the hardware; cleaning the per-snap noise at the source is likely cheaper.
