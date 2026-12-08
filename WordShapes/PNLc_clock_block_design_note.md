@@ -32,6 +32,7 @@ Represent a number as the positions of several small "clock" hands, one per modu
 3. Keep per-operation phase noise below about 0.05 rad (about 3 degrees).
 4. Keep activation outliers out of the analog range with per-channel scaling.
 5. Use spare clocks for error correction, exact small clocks to pin down the integer.
+6. For detection of a wrong result by range check, make the clock-set range R at least span x (largest modulus). Parallel copies only fix detected errors (BG).
 
 ## Open questions
 - Circuit-level accuracy of live-times-live multipliers (rough figures only, from memory).
@@ -56,3 +57,10 @@ Represent a number as the positions of several small "clock" hands, one per modu
 ## Building-block hierarchy (sketch, estimate only, not simulated)
 Cells, smallest first: (1) clock cell for modulus m: m one-hot lines plus a winner-take-all snap; (2) fixed permutation (multiply by a constant: wires only); (3) switch-add for modulus m: live+live residue add, m*m switches; (4) controlled shift: one-hot of p values shifts an m-wide one-hot, m*p switches; (5) bank: K small clocks plus guard; (6) adder tree over N operands; (7) carry-extraction triangle (K(K+1)/2 clock updates); (8) full pyramid. Only a handful of distinct cell sizes are needed (moduli 2, 3, 5, 7; 11 for a big guard), so layout is tiles repeated by modulus. Moduli up to 8 fit an 8x8 crossbar tile directly; 11 and 13 would need ganged tiles, another reason to stay small.
 Rough counts for 5 operands, about 15 bits (`blockcount.py`, assumes m*m switches per live add): banks of [2,3,5]+7 x3: 12 clocks, ~1.9k switches, ~380 snap units; [2,3]+5 x6: 18 clocks, ~1.5k switches; single bank 2..13: ~1.5k switches (tree only). A 15-bit digital 5-operand adder is roughly 1.5-2k gates (from memory, unchecked). So no area win is shown here; what the sims show is noise tolerance, not size or energy advantage. Circuit-level area, energy and speed of the switch-add and WTA cells decide whether this beats ordinary digital logic.
+
+## Matrix-vector product (row BG)
+- Weights are fixed, so per clock w*x is a wire map on the one-hot residue: zero switches, zero noise. The d products are summed by the snapped switch-add tree; no carries when the clock-set range covers the signed span. Exact in all tests.
+- Noise: with d=64, 3-bit weights, 4-bit activations, per-op phase noise 0.08 rad: [7,8,9,11] 98.1% first try, 100% with 3 parallel copies; 0.12 rad is not good enough (33% first try, 70% with 3 copies). Keep per-snap noise at or below about 0.08 rad for d=64.
+- Detection rule: a wrong clock moves the value by a multiple of R/m; flagged only if that exceeds the span (R >= span x m_max). [5,7,8,9] (R=2520) flagged only 29% of its wrong outputs.
+- Speed: depth = log2(d) snapped levels, independent of the number of output rows. Area: about 20k switches per output row at d=64 (m*m estimate), not smaller than digital. Untested cheaper route: sum the d one-hot product lines as currents in the crossbar (counts per residue), then read the weighted count and reduce mod m; needs about d*m levels of count resolution.
+- Open: ReLU needs the sign (coarse magnitude; sign errors on near-zero values are cheap), and requantize/rescale between layers.
