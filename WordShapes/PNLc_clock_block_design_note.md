@@ -1,0 +1,42 @@
+# PNLc clock block: design note (simulation-backed, 2026-12-08)
+
+Status: ideas plus behavioural simulations only. Nothing here has been built or simulated at circuit level. All noise models are simple (independent Gaussian). Results are rows AS to AZ in `README.md`; scripts are in `scripts/`.
+
+## The idea
+Represent a number as the positions of several small "clock" hands, one per modulus (a residue number system). Each clock is a pair of analog signals (cos, sin) whose phase is the residue mod T. Adding is rotation, so the modulo is free. The helix papers show that language models already do something like this for addition (Kantamneni and Tegmark, arXiv 2502.00873: periods 2, 5, 10, 100; Zhou et al. on Fourier features of number tokens).
+
+## Block sketch (one PNLc bank)
+- K clocks with small coprime periods (for example 2, 3, 5, 7, 11, 13, plus spares), each its own tile; clocks do not talk to each other (no carries).
+- Per clock: a crossbar of T matched-filter columns (weights cos/sin(2 pi n / T)), then a winner-take-all decision giving a one-hot residue (a restoring, noise-cleaning step, no binary conversion).
+- Constants (add c, multiply by c, any function of one residue) are fixed lookup rows driven by the one-hot code.
+- Where two live numbers meet (add or multiply two live values) a small multiplier block is needed (Gilbert-cell type or quarter-square with square-law devices); a fixed-weight crossbar is linear and cannot.
+- Optional tee row per clock into a summing row giving a coarse magnitude (CRT in fractional form) for comparison, sign, overflow and rescaling.
+
+## What the simulations say
+| Finding | Numbers | Row |
+|---|---|---|
+| The paper's periods (2,5,10,100) have a thin margin; extra coprime clocks fix it | wrong answers at 0.2 rad phase noise: 11.9% vs 0.0% | AU |
+| More small clocks scale to big ranges; one slow clock does not | range 0..999, 0.2 rad: paper-style 21.6% wrong; eight small clocks 0.0% | AU |
+| Per-clock readout with CRT is far more noise-sensitive than one column per candidate; spare clocks and exact small residues help | accuracy at 0.1 rad: 96.5% / 85.0% / 53.0% for ranges 1e4 / 1e6 / 1e9 (87.5% with 3 spares at 1e9) | AU |
+| Splitting a big number across two banks beats one bank at equal clock count; carry step remains | 71.9% vs 66.0% at 0.15 rad (16 clocks) | AU |
+| Coarse analog magnitude plus exact small clocks recovers the integer | about 12 bits on the analog sum with 8 small clocks exact, about 8 bits with 9 | AV |
+| Activation outliers cost 2.2 bits of analog precision; per-channel scaling gives back all but 0.2 | 7.6 / 10.0 / 7.8 bits for 2% error | AW |
+| ADC energy: 4.6x to 21x between the unscaled and scaled outlier cases (2x or 4x per bit) | calculation from published laws | AX |
+| A winner-take-all decision replaces the ADC for small clocks | comparator noise tolerated: 0.14 at T=5, 0.022 at T=13; T=29 not reachable at 0.05 rad phase noise | AY |
+| Snapping between operations stops noise building up | add chain, all six clocks right after 200 steps: 37.5% unsnapped vs 100% snapped each step; with multiplies by 2 or 3, unsnapped fails within 8 steps; snapping every 10 steps does not help | AZ |
+| Per-step snapping needs per-operation phase noise below about 0.05 rad | at 0.08 rad it falls to 62.7% (100 steps) | AZ |
+
+## Design rules so far
+1. More small clocks, not larger ones (periods up to about 13; 17 to 23 only as spares).
+2. Snap (decide, restore to one-hot) after every operation, and always before a multiplication by a constant.
+3. Keep per-operation phase noise below about 0.05 rad (about 3 degrees).
+4. Keep activation outliers out of the analog range with per-channel scaling.
+5. Use spare clocks for error correction, exact small clocks to pin down the integer.
+
+## Open questions
+- Circuit-level accuracy of live-times-live multipliers (rough figures only, from memory).
+- Energy, speed and area of the winner-take-all stage (grows with T) and of the T-column matched-filter crossbars.
+- Rescaling between chains with different ranges; exact only when the ratio is a modulus, otherwise needs the coarse-magnitude stage. Dropping or adding a clock needs base extension.
+- Carry between split banks assumed noise-free.
+- Noise models: correlated gain errors, drift, crosstalk between carriers, noise inside each phase shifter.
+- Softmax, layer norm and other nonlinear LLM operations are not covered.
