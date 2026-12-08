@@ -70,3 +70,9 @@ Rough counts for 5 operands, about 15 bits (`blockcount.py`, assumes m*m switche
 - Gives single-clock-error correction with no digital decode: d=16, 0.12 rad: [5,7,8,9,11] 94.8% vs 73.6% for the range check; d=64, 0.08 rad: [5,7,8,9,11,13] 99.6% vs 84.1%. Not enough at d=64, 0.12 rad (31-45%).
 - Cost: detectors = span (673 at d=16, 2689 at d=64) per output, each a K-line AND, plus a winner-take-all over that many; circuit cost unknown. Guarantee of uniqueness needs R >= span x two largest moduli, but it also worked better than that bound suggests.
 - Untested related idea: carry-select (compute each bank for every possible carry-in in parallel, select as the carry arrives) would cut the carry ripple at the cost of area.
+
+## KCL count-and-fold accumulate (row BI) - the common-ladder idea applied
+- The weight is chosen by wiring (each input one-hot line goes to the node through a conductance proportional to (w*L mod m)); KCL sums a group of g inputs; a comparator flash folds the sum mod m back to a one-hot residue (snap). Removes the switch-add tree inside groups.
+- Needs node noise about 0.12-0.17 residue steps and static cell mismatch about 1% (g=4) or 0.6% (g=16). In fraction of node full scale that is 0.33% (g=4) to 0.03% (g=64, about 12 bits): small groups (g=4 to 8) are the practical range.
+- Parts per output row at d=64, [5,7,8,9,11]: all-switch tree 21.4k switches; g=8: about 2.3k comparators + 2.4k switches + 2.6k resistor bundles. Comparators are about 2.3k for any g. Comparator cost vs switch cost unknown, so the saving is not established.
+- Build conductance t from t identical unit resistors in parallel (the ladder idea: match only unit elements) so mismatch averages (about unit mismatch / sqrt(t)); not simulated. One-hot lines drive m*d resistor loads: fan-out buffers needed.
