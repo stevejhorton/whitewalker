@@ -90,3 +90,8 @@ Rough counts for 5 operands, about 15 bits (`blockcount.py`, assumes m*m switche
 - Run each layer as c independent copies and take the value most copies agree on. Chain of two layers, whole-vector exact: 0.12 rad: single 45.8%, vote c=3 94.5%, vote c=5 99.6%; 0.15 rad: vote c=5 46.1%. Flag-and-redo using the detector's own confidence barely helps (70.9% at c=3, 0.12): a wrong value that matches K-1 clocks looks confident. Agreement between copies is the useful signal.
 - Possible implementation: sum the copies' detector lines by KCL onto one shared line per candidate, then one winner-take-all (untested at circuit level). Cost c x tiles per protected layer, no extra time. Needs independent noise between copies.
 - Buys roughly 0.02-0.03 rad of noise tolerance for 3-5x the hardware; cleaning the per-snap noise at the source is likely cheaper.
+
+## Correlated noise, differential, and a noisy vote line (row BL)
+- Two complementary tools: copies plus voting fix independent noise; full differential fixes shared (common-mode) noise. Chain, sigma 0.12 rad, whole-vector exact: if 90% of the variance is shared, single-ended 5-copy vote only reaches 62-65%, but differential with even 6 dB rejection (kappa 0.5) gives 100% with a single copy. If the noise is all independent, differential does nothing and the vote gives 99.7%.
+- The real split between shared and independent noise is unknown here and must be measured on hardware or from a circuit simulation. kappa and rho are assumptions.
+- KCL vote: summing the copies' detector lines onto one line per candidate and picking the largest works if noise on each summed line stays below about 0.5 of one copy's vote (about 0.1 of the full 5-copy signal) for 673 lines; at 1.0 it collapses (22%).
