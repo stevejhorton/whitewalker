@@ -64,3 +64,9 @@ Rough counts for 5 operands, about 15 bits (`blockcount.py`, assumes m*m switche
 - Detection rule: a wrong clock moves the value by a multiple of R/m; flagged only if that exceeds the span (R >= span x m_max). [5,7,8,9] (R=2520) flagged only 29% of its wrong outputs.
 - Speed: depth = log2(d) snapped levels, independent of the number of output rows. Area: about 20k switches per output row at d=64 (m*m estimate), not smaller than digital. Untested cheaper route: sum the d one-hot product lines as currents in the crossbar (counts per residue), then read the weighted count and reduce mod m; needs about d*m levels of count resolution.
 - Open: ReLU needs the sign (coarse magnitude; sign errors on near-zero values are cheap), and requantize/rescale between layers.
+
+## Detector array readout and function lookup (row BH)
+- Broadcast the clock residues of a result to one detector per possible value; select the detector with the most agreeing clocks; wire the winner to the next layer's residues with any fixed function (ReLU, requantize, rescale) as wiring.
+- Gives single-clock-error correction with no digital decode: d=16, 0.12 rad: [5,7,8,9,11] 94.8% vs 73.6% for the range check; d=64, 0.08 rad: [5,7,8,9,11,13] 99.6% vs 84.1%. Not enough at d=64, 0.12 rad (31-45%).
+- Cost: detectors = span (673 at d=16, 2689 at d=64) per output, each a K-line AND, plus a winner-take-all over that many; circuit cost unknown. Guarantee of uniqueness needs R >= span x two largest moduli, but it also worked better than that bound suggests.
+- Untested related idea: carry-select (compute each bank for every possible carry-in in parallel, select as the carry arrives) would cut the carry ripple at the cost of area.
