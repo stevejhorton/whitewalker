@@ -76,3 +76,12 @@ Rough counts for 5 operands, about 15 bits (`blockcount.py`, assumes m*m switche
 - Needs node noise about 0.12-0.17 residue steps and static cell mismatch about 1% (g=4) or 0.6% (g=16). In fraction of node full scale that is 0.33% (g=4) to 0.03% (g=64, about 12 bits): small groups (g=4 to 8) are the practical range.
 - Parts per output row at d=64, [5,7,8,9,11]: all-switch tree 21.4k switches; g=8: about 2.3k comparators + 2.4k switches + 2.6k resistor bundles. Comparators are about 2.3k for any g. Comparator cost vs switch cost unknown, so the saving is not established.
 - Build conductance t from t identical unit resistors in parallel (the ladder idea: match only unit elements) so mismatch averages (about unit mismatch / sqrt(t)); not simulated. One-hot lines drive m*d resistor loads: fan-out buffers needed.
+
+## Two-layer chain (row BJ)
+- 16 -> 16 -> 16 with the switch tree and detector arrays: whole-vector exact 99.7% at 0.08 rad, 92.7% at 0.10, 48.3% at 0.12. Keep per-snap phase noise at or below about 0.08-0.10 rad for chains.
+- The ReLU/requantize wiring absorbs most hidden-layer errors (hidden 99.1% right at 0.12 while the raw sums were 96.4% right); the remaining wrong hidden units each feed every output, so error spreads by fan-out (final element 85.9% at 0.12).
+- Errors are rare but huge (a wrong clock decodes to an unrelated value in the span): RMS error is dominated by outliers. Saturating nonlinearities cap them; the last layer needs parallel copies or flag-and-redo.
+
+## What the switches physically are (answer to a question, not simulated)
+- Switch-add mod m: out_k = OR over (a+b = k mod m) of (A_a AND B_b), signals are one-hot logic levels. Options: standard CMOS logic (AND/OR or AOI cells, about 4-8 transistors per term), pass-transistor or transmission-gate rotators (A_a opens a gate that routes B's lines rotated by a; 1-2 transistors per switch), or current steering. Clock tiles use only digital-style transistor switches, not analog multipliers; the earlier Gilbert-cell idea (about 6 transistors, analog precision needed) is not needed once everything snaps to one-hot.
+- So the live part is active CMOS (switches, winner-take-all comparators); the passive part is the fixed weight wiring and the matched-filter crossbar. This moves away from a fully passive tile; the KCL-fold route (BI) still needs comparators.
