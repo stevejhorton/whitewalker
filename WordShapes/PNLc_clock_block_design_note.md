@@ -1,6 +1,6 @@
 # PNLc clock block: design note (simulation-backed, 2026-12-08)
 
-Status: ideas plus behavioural simulations only. Nothing here has been built or simulated at circuit level. All noise models are simple (independent Gaussian). Results are rows AS to BM in `README.md`; scripts are in `scripts/`.
+Status: ideas plus behavioural simulations only. Nothing here has been built or simulated at circuit level. All noise models are simple (independent Gaussian). Results are rows AS to BN in `README.md`; scripts are in `scripts/`.
 
 ## The idea
 Represent a number as the positions of several small "clock" hands, one per modulus (a residue number system). Each clock is a pair of analog signals (cos, sin) whose phase is the residue mod T. Adding is rotation, so the modulo is free. The helix papers show that language models already do something like this for addition (Kantamneni and Tegmark, arXiv 2502.00873: periods 2, 5, 10, 100; Zhou et al. on Fourier features of number tokens).
@@ -67,7 +67,7 @@ Rough counts for 5 operands, about 15 bits (`blockcount.py`, assumes m*m switche
 
 ## Detector array readout and function lookup (row BH)
 - Broadcast the clock residues of a result to one detector per possible value; select the detector with the most agreeing clocks; wire the winner to the next layer's residues with any fixed function (ReLU, requantize, rescale) as wiring.
-- Gives single-clock-error correction with no digital decode: d=16, 0.12 rad: [5,7,8,9,11] 94.8% vs 73.6% for the range check; d=64, 0.08 rad: [5,7,8,9,11,13] 99.6% vs 84.1%. Not enough at d=64, 0.12 rad (31-45%).
+- Gives single-clock-error correction with no digital decode (guaranteed only while the range is below the smallest lcm of any three moduli; with weights -3..3 and these clocks only about 79% of single wrong clocks are corrected, with ternary weights 100%; row BN): d=16, 0.12 rad: [5,7,8,9,11] 94.8% vs 73.6% for the range check; d=64, 0.08 rad: [5,7,8,9,11,13] 99.6% vs 84.1%. Not enough at d=64, 0.12 rad (31-45%).
 - Cost: detectors = span (673 at d=16, 2689 at d=64) per output, each a K-line AND, plus a winner-take-all over that many; circuit cost unknown. Guarantee of uniqueness needs R >= span x two largest moduli, but it also worked better than that bound suggests.
 - Untested related idea: carry-select (compute each bank for every possible carry-in in parallel, select as the carry arrives) would cut the carry ripple at the cost of area.
 
@@ -104,3 +104,8 @@ Rough counts for 5 operands, about 15 bits (`blockcount.py`, assumes m*m switche
 - A cheap redundant clock (4 alongside 8) helped in the radian model (78.5% vs 66.2% at 0.12 without it).
 - Snapping less: in a tree the noise at a snap site is the sum of every add below it, variance (2^g-1) per add noise, not sqrt(k). Measured sigma90 per add falls to about 0.63x (snap every 2 levels), 0.45x (3,1) and 0.33x (all 4). Snap sites per clock fall 15, 5, 3, 1. If per-add noise is kT/C limited (C proportional to 1/sigma^2), capacitance per add rises about 2.4x, 4.7x and 8x. So snapping less trades converters for capacitance; it does not save capacitance. (My earlier note that 'about 7 ops between snaps' was wrong for a tree.)
 - Caveats: one weight draw per run, 400 trials (+-3 points), interpolated sigma90, both noise models are assumptions, no circuit-level cost.
+
+## Single-error correction and the range (row BN)
+- Best-match readout corrects one wrong clock for sure only when no two values in range agree on three clocks, i.e. when the range width (2H) is below the smallest lcm of any three moduli. For [5,7,8,9,11] that lcm is 280. Ternary weights with 16 inputs and activations up to 7 give width 224: 100% of single errors corrected. Weights -3..3 give width 672: 50.5% over the full range, 79.4% weighted by real values; clock 9 is the worst (7%) because 5 x 7 x 8 = 280 is 1 mod 9.
+- Limit with ternary weights and 4-bit signed activations: 19 inputs per sum. Small clock sets without redundancy ([3,5,7,8], [3,4,5,7]) correct nothing.
+- Reference layer design with counts and numbers: the Project doc "PNLc Clock Block: Loose Low-Level Design (16 to 16 layer)" (claude.ai artifact 9w6Epu8hJjpg5FbkUSyUop).
