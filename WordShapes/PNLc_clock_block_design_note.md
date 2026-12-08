@@ -27,7 +27,7 @@ Represent a number as the positions of several small "clock" hands, one per modu
 | Per-step snapping needs per-operation phase noise below about 0.05 rad | at 0.08 rad it falls to 62.7% (100 steps) | AZ |
 
 ## Design rules so far
-1. More small clocks, not larger ones (periods up to about 13; 17 to 23 only as spares).
+1. More small clocks, not larger ones. Spares only help if they are cleaner than the clocks they protect: mod 17/19 spares were net negative at phase noise >= 0.08 rad (BD). No prime-power clocks for repeated divides; use divide-then-re-extend with small clocks instead (BD).
 2. Snap (decide, restore to one-hot) after every operation, and always before a multiplication by a constant.
 3. Keep per-operation phase noise below about 0.05 rad (about 3 degrees).
 4. Keep activation outliers out of the analog range with per-channel scaling.
@@ -49,3 +49,4 @@ Represent a number as the positions of several small "clock" hands, one per modu
 - Repeated /p needs prime-power clocks (8, 9, 25...). They have narrower margin (pi/m) and are read for the remainder: a misread remainder corrupts every clock. Decode/correct before each divide, not only at the end (BB: 77.6 vs 97.8 at sigma 0.08, /100).
 - Each decade of scale consumes 3.32 bits of range; restoring range needs base extension (digit decode), not simulated.
 - Base extension (BC): x mod m_new = sum_i(y_i*M_i mod m_new) - alpha*R, y_i from each clock by lookup, alpha from a small tracked redundant clock (needs m_r > K-1) or the analog fractional sum (needs one bit of headroom). Cost is K+1 snapped switch-adds per new clock, so noise scales with the NEW clock's size: extend into small moduli (8, 5: 99-100% at sigma 0.08-0.12 with analog alpha); re-creating a mod-25 clock is the weak case (about 55% at 0.08). A big redundant clock (17) hurts through alpha errors.
+- Small-clock loop (BD): /p then re-extend a fresh mod-p clock from the others; unlimited repeats (/2 x10 exact), the new small clock is almost noise-free, errors come from the largest clocks (11, 13). Clock set 2,3,5,7: 100% at 0.12 rad but range only 210; 2,3,5,7,11,13: 98% at 0.08, 65% at 0.12 over 8 cycles. More range needs several small banks with carries (not yet simulated).
