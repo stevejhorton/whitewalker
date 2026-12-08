@@ -40,3 +40,11 @@ Represent a number as the positions of several small "clock" hands, one per modu
 - Carry between split banks assumed noise-free.
 - Noise models: correlated gain errors, drift, crosstalk between carriers, noise inside each phase shifter.
 - Softmax, layer norm and other nonlinear LLM operations are not covered.
+
+
+## Scaling loop (rows BA, BB)
+- Amplitude-domain rescale (MAC outputs, tee rows, DAC/ADC edge): op-amp gain + offset. Error ~ gain mismatch; offset costs ~6-7x its size (BA). Does not rescale a number held as clock phase.
+- Clock-domain rescale: fixed blocks "x a" (permutation per clock) and "/p" (read remainder from the clock whose modulus is a multiple of p, shift all other clocks by it, multiply by p inverse, drop one power from that clock). Exact in noise-free tests (BB).
+- Correction: the remainder shift is live-times-live (the shift amount is the live remainder). Implement as a one-hot-controlled switch among p fixed permutations; control is a snapped decision, so no analog multiplier precision, but not a pure static crossbar. Not modelled in the sim.
+- Repeated /p needs prime-power clocks (8, 9, 25...). They have narrower margin (pi/m) and are read for the remainder: a misread remainder corrupts every clock. Decode/correct before each divide, not only at the end (BB: 77.6 vs 97.8 at sigma 0.08, /100).
+- Each decade of scale consumes 3.32 bits of range; restoring range needs base extension (digit decode), not simulated.
