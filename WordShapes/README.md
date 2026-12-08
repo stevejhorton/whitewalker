@@ -67,6 +67,8 @@ Status: **a set of small, honest tests, mostly confirming known results.** It is
 
 | AK | Autonomous single shape: a new 100-number vector (same size and space as every word) made from a definition by a learned map (ridge on the mean definition vector, 3,065 WordNet nouns, 80/20) | Held-out median rank 297 of 20,000 (plain sum 688; concrete only 335 vs 795), P@1 1.1%, P@100 32%, but top-10 neighbour overlap with the true word only 0.06 and cosine to the true vector 0.36 (random control 0.00). Predictions held (median <300 only just). A definition alone puts a new vector in the right region but not on the word; a usable autonomous shape probably needs usage (contexts) or training through a frozen model | `hot4.py` |
 
+| AL | Steve's side question: jump-start with default answers (tiny model, 2 seeds; R random; UB output bias = log unigram frequency; BG = UB + embeddings from bigram statistics; BGx = BG with rows shuffled) | Mean val loss at step 50/100/200/500/1000: R 6.27/5.95/5.68/5.40/5.27; UB 6.03/5.77/5.56/5.35/5.23; BG 6.10/5.95/5.76/5.39/5.25; BGx 6.10/6.05/6.02/5.65/5.36. UB gives a modest early lead (0.24 at step 50, 0.04 at step 1000); my prediction of >=0.5 failed. BG was not better than UB at step 100 (prediction failed): its scale was untuned (start loss 16), so this does not test the bigram idea fairly. H3 held (all within 0.10 at 1000). Shape start (row B) led by 0.56 at step 50, a bigger jump-start than the frequency default | `default.py` |
+
 Predictions made before running: Steve 0 for 2 so far (Eisbär ice and bear halves); Claude's own expectation was half wrong too (expected the ice half to support Steve).
 
 ## What this does and does not show
