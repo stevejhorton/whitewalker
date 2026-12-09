@@ -330,6 +330,15 @@ function cardDet(){
   taps+='</svg>';
   return '<section class="card" id="c5" data-stage="'+(3+M.L)+'"><h2>5 · Detector array: one detector per possible value</h2><p>There are <b>'+M.dets.length+'</b> detectors, one for each value from '+fmt(-M.H)+' to '+M.H+' (read left to right, top to bottom). Each detector taps one wire in each lane, the wire for its own value mod m, and sums the five taps. Dark means more lanes agree. Black outline: the winner. Orange dashed: the true answer, when it is not the winner. Tap a cell to see its five taps.</p><div class="scroll">'+s+'</div><div class="legend"><span>Detectors by score:</span><span><i class="sw" style="background:var(--acc)"></i>5 agree: '+cnt[5]+'</span><span>4: '+cnt[4]+'</span><span>3: '+cnt[3]+'</span><span>2 or less: '+(cnt[2]+cnt[1]+cnt[0])+'</span></div><p style="margin-top:10px"><b>Detector for value '+fmt(d.v)+'</b>: score '+d.sc+' of 5. Filled wires are the lane results from the tree. Each marker is where this detector taps.</p><div class="scroll"><div class="rw"><span class="lbl"></span>'+hdrSVG()+'</div><div class="rw"><span class="lbl num">taps for '+fmt(d.v)+'</span>'+taps+'</div></div></section>';
 }
+function badLane(){
+  var bad=[],tr=M.wrong;
+  M.win.match.forEach(function(ok,li){if(!ok)bad.push(li);});
+  if(!bad.length)return '<b>Bad-lane readout:</b> all five lanes agree with the winner, so no lane is flagged.';
+  var txt=bad.map(function(li){return 'lane mod '+D[li]+' read '+M.lanes[li].res+', winner expects '+mod(M.win.v,D[li]);}).join('; ');
+  var truth=tr.map(function(li){return D[li];}),flag=bad.map(function(li){return D[li];});
+  var same=truth.length===flag.length&&truth.every(function(v,i){return v===flag[i];});
+  return '<b>Bad-lane readout:</b> flagged '+(bad.length===1?'lane mod '+D[bad[0]]:bad.length+' lanes ('+flag.join(', ')+')')+' ('+txt+'). '+(same?'<span style="color:var(--ok)"><b>This matches the lane that really went wrong.</b></span>':'<span style="color:var(--bad)"><b>This does not match the lanes that really went wrong ('+(truth.length?truth.join(', '):'none')+').</b></span> With two or more wrong lanes the winner itself can be wrong, so the flag is unreliable.')+' In hardware this needs extra circuitry: a per-lane check of the winning row against the five lane wires (about 1,125 AND terms), not modelled.';
+}
 function cardWin(){
   var sorted=M.dets.slice().sort(function(a,b){return b.sc-a.sc||a.v-b.v;}).slice(0,6),rows='';
   sorted.forEach(function(d,i){
@@ -337,7 +346,7 @@ function cardWin(){
     rows+='<div class="top"><span class="num" style="width:52px">'+fmt(d.v)+'</span><span class="pips">'+pips+'</span><span>'+(i===0?'<b>winner</b>':'')+(d.v===M.y&&i!==0?'true answer':'')+(d.v===M.y&&i===0?' (true answer)':'')+'</span></div>';
   });
   var note=M.tied.length>1?'<b style="color:var(--bad)">'+M.tied.length+' detectors tie at score '+M.best+'.</b> Real hardware would see an unresolved tie; the simulation takes the lowest value.':'One detector has the top score, so the winner is unambiguous.';
-  return '<section class="card" id="c6" data-stage="'+(4+M.L)+'"><h2>6 · Winner-take-all: pick the highest score</h2><p>A winner-take-all circuit compares all '+M.dets.length+' detector sums and keeps only the largest. '+note+'</p>'+rows+'</section>';
+  return '<section class="card" id="c6" data-stage="'+(4+M.L)+'"><h2>6 · Winner-take-all: pick the highest score</h2><p>A winner-take-all circuit compares all '+M.dets.length+' detector sums and keeps only the largest. '+note+'</p>'+rows+'<p style="margin-top:8px">'+badLane()+'</p></section>';
 }
 function cardReq(){
   var q=M.q,cnt=[],h=M.hf(M.win.v),ht=M.hf(M.y);
