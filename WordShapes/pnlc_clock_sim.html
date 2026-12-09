@@ -24,7 +24,7 @@ h2{font-size:16px;margin:0 0 6px;text-wrap:balance}
 </style>
 <div class="wrap" style="padding-bottom:0">
 <h1>One output row, start to finish</h1>
-<p class="sub">One output row of a ternary layer, computed in five clock lanes (moduli 5, 7, 8, 9, 11). Pick 4, 8 or 16 inputs and watch them flow through every part: weight wiring, add trees with a snap after each add, the detector array, the winner, and the requantize step into the next layer. Tap any "+" box to open it. Behavioural model only: independent Gaussian phase noise per snap, no circuit effects.</p>
+<p class="sub">One output row of a ternary layer, computed in five clock lanes (moduli 5, 7, 8, 9, 11). Pick 4, 8 or 16 inputs and watch them flow through every part: weight wiring, add trees with a snap after each add, the detector array, the winner, and the requantize step into the next layer. Tap any "+" box to open it. Switch Layout to Serial to see one adder reused instead of a full tree. Behavioural model only: independent Gaussian phase noise per snap, no circuit effects.</p>
 </div>
 <style>
 .ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
@@ -47,6 +47,7 @@ input[type=range]{width:150px;accent-color:var(--acc)}
 <div class="wrap" style="padding-top:0;padding-bottom:0">
 <div class="ctl">
 <label>Inputs <select id="selN"><option>4</option><option>8</option><option>16</option></select></label>
+<label>Layout <select id="selM"><option value="tree">Tree (every add built)</option><option value="serial">Serial (one adder reused)</option></select></label>
 <label>Noise per snap <input id="sig" type="range" min="0" max="0.2" step="0.005" value="0.08"><span id="sigv" class="mono">0.080</span> rad</label>
 <button id="bNew" class="pri">New problem</button>
 <button id="bInj">Inject a wrong snap</button>
@@ -126,8 +127,9 @@ function gauss(r){var u=0,v;while(!u)u=r();v=r();return Math.sqrt(-2*Math.log(u)
 function erfc(x){var z=Math.abs(x),t=1/(1+0.5*z);var r=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));return x>=0?r:2-r;}
 var Q=function(x){return 0.5*erfc(x/Math.SQRT2);};
 
-var P={n:4,x:[],w:[],sigma:0.08,seed:3,noiseSeed:5,forced:{},sel:null,selDet:null,stage:999},M=null,timer=null;
+var P={mode:'tree',n:4,x:[],w:[],sigma:0.08,seed:3,noiseSeed:5,forced:{},sel:null,selDet:null,stage:999},M=null,timer=null;
 
+function nl(){return P.mode==='serial'?P.n-1:Math.log2(P.n);}
 function newProblem(){
   var r=mulberry(P.seed++);P.x=[];P.w=[];
   for(var i=0;i<P.n;i++){P.x.push(Math.floor(r()*15)-7);P.w.push([-1,0,1][Math.floor(r()*3)]);}
@@ -136,16 +138,16 @@ function newProblem(){
 }
 
 function run(){
-  var n=P.n,L=Math.log2(n),H=7*n,q=n,rng=mulberry(P.noiseSeed);
+  var n=P.n,serial=P.mode==='serial',L=nl(),H=7*n,q=n,rng=mulberry(P.noiseSeed);
   var y=0;for(var i=0;i<n;i++)y+=P.w[i]*P.x[i];
   var snapErr=0,lanes=D.map(function(m,li){
     var enc=P.x.map(function(xi){return mod(xi,m);});
     var wired=enc.map(function(r,i){return P.w[i]===1?r:P.w[i]===-1?mod(-r,m):0;});
     var levels=[wired.map(function(v){return{k:v};})];
     for(var l=1;l<=L;l++){
-      var prev=levels[l-1],cur=[];
-      for(var j=0;j<prev.length/2;j++){
-        var a=prev[2*j].k,b=prev[2*j+1].k,s=(a+b)%m,key=li+','+l+','+j;
+      var prev=levels[l-1],cur=[],cnt=serial?1:prev.length/2;
+      for(var j=0;j<cnt;j++){
+        var a=serial?prev[0].k:prev[2*j].k,b=serial?levels[0][l].k:prev[2*j+1].k,s=(a+b)%m,key=li+','+l+','+j;
         var noise=P.sigma*gauss(rng),f=P.forced[key];
         if(f)noise=f*2*Math.PI/m;
         var step=Math.round(noise*m/(2*Math.PI)),k=mod(s+step,m),err=k!==s;
@@ -209,7 +211,7 @@ function cardWire(){
     var w=P.w[i],t=w===1?'straight':w===-1?'reversed':'tied low';
     rows+='<div class="rw"><span class="lbl num">'+sub(i)+' · w '+sgn(w)+' '+t+'</span>'+rowSVG(M.lanes.map(function(l){return l.wired[i];}))+'</div>';
   }
-  return '<section class="card" id="c2" data-stage="2"><h2>3 · Weight wiring: 0 devices</h2><p>The weight is fixed wiring. +1 connects wire r to wire r. −1 connects r to m−r (a reversed bus). 0 ties the lane to its zero wire. Nothing switches and nothing adds noise here. The result is the product w·x as a residue.</p><div class="scroll"><div class="rw"><span class="lbl"></span>'+hdrSVG()+'</div>'+rows+'</div></section>';
+  return '<section class="card" id="c2" data-stage="2"><h2>3 · Weight wiring: '+(P.mode==='serial'?'a select at each step':'0 devices')+'</h2><p>'+(P.mode==='serial'?'<b>Serial layout:</b> one adder is reused, so this wiring cannot be fixed. Each step must pick the next input and then pick straight, reversed or tied low for that weight, on every one of the 40 wires. Those selects are devices, and they are not counted or modelled here. (Alternative: the previous layer streams its outputs one at a time, which removes the input pick but not the weight pick.) The three choices are:':'The weight is fixed wiring.')+' ' + ' +1 connects wire r to wire r. −1 connects r to m−r (a reversed bus). 0 ties the lane to its zero wire. '+(P.mode==='serial'?'The model treats the selects as ideal (no noise). ':'Nothing switches and nothing adds noise here. ')+'The result is the product w·x as a residue.</p><div class="scroll"><div class="rw"><span class="lbl"></span>'+hdrSVG()+'</div>'+rows+'</div></section>';
 }
 function laneTree(li){
   var m=D[li],n=P.n,L=M.L,rowH=22,colW=m*PITCH+56,W=colW*(L+1)+24,Hh=n*rowH+10;
@@ -232,6 +234,32 @@ function laneTree(li){
     s+='</g>';
   }
   return s+'</g></svg>';
+}
+function laneSerial(li){
+  var m=D[li],L=M.L,rowH=24,bw=m*PITCH,x1=34,xp=x1+bw+10,x2=xp+34,xa=x2+bw+6,x3=xa+20,W=x3+bw+60,Hh=L*rowH+26;
+  var s='<svg width="'+W+'" height="'+Hh+'" viewBox="0 0 '+W+' '+Hh+'" role="img" aria-label="Serial accumulator for lane mod '+m+'">';
+  s+='<text x="'+x1+'" y="12" font-size="10" fill="var(--mut)">held sum</text><text x="'+x2+'" y="12" font-size="10" fill="var(--mut)">next input</text><text x="'+x3+'" y="12" font-size="10" fill="var(--mut)">after snap</text>';
+  for(var t=1;t<=L;t++){
+    var nd=M.lanes[li].levels[t][0],y=20+(t-1)*rowH,accIn=M.lanes[li].levels[t-1][0].k,sel=P.sel===nd.key;
+    s+='<g class="el" data-stage="'+(2+t)+'"><text x="0" y="'+(y+9)+'" font-size="10" fill="var(--mut)">step '+t+'</text>';
+    s+=bar(m,accIn,x1,y,LC[li]);
+    s+='<g class="nd'+(sel?' sel':'')+(nd.err?' er':'')+'" data-node="'+nd.key+'" tabindex="0" role="button" aria-label="Open add step"><rect x="'+xp+'" y="'+(y-6)+'" width="24" height="20" rx="4"/><text x="'+(xp+12)+'" y="'+(y+9)+'">+</text></g>';
+    s+=bar(m,M.lanes[li].levels[0][t].k,x2,y,LC[li]);
+    s+='<text x="'+xa+'" y="'+(y+9)+'" font-size="12" fill="var(--mut)">→</text>';
+    s+=bar(m,nd.k,x3,y,LC[li],nd.err);
+    if(nd.err)s+='<text x="'+(x3+bw+6)+'" y="'+(y+9)+'" font-size="11" fill="var(--bad)">wrong</text>';
+    s+='</g>';
+  }
+  return s+'</svg>';
+}
+function cardSerial(){
+  var n=P.n,L=M.L,body='';
+  for(var li=0;li<5;li++){
+    var m=D[li];
+    body+='<div class="lane" style="--lc:'+LC[li]+'"><h3>Lane mod '+m+' · one switch-add ('+(m*m)+' terms) and one snap, used '+L+' times · final residue <span class="num">'+M.lanes[li].res+'</span></h3><div class="scroll">'+laneSerial(li)+'</div></div>';
+  }
+  var flow='<div class="kv" style="margin:0 0 8px">Each step: <b>input select</b> → <b>weight select</b> → <b>switch-add</b> (with the held sum) → <b>snap</b> → <b>hold</b> → back into the switch-add. Hold, selects and step counter are not modelled.</div>';
+  return '<section class="card" id="c3" data-stage="3"><h2>4 · Serial accumulator: one adder, reused '+L+' times</h2><p>Per lane there is one switch-add and one snap. Each step adds the next weighted input to the held sum, snaps it clean, and holds it for the next step. That is '+L+' snaps in a row, the same number as the tree, so the noise model is the same. The difference is time: '+L+' steps instead of '+Math.log2(n)+' levels. A red wire is a snap that landed one place off. Tap a "+" to inspect it.</p>'+flow+body+'</section>';
 }
 function cardTree(){
   var n=P.n,body='';
@@ -322,7 +350,7 @@ function cardReq(){
 function cardRes(){
   var ok=M.win.v===M.y,wl=M.wrong.map(function(i){return D[i];});
   var msg=ok?(M.wrong.length===1?'One lane ('+wl[0]+') was wrong and the detector still found the right value.':M.wrong.length===0?'No lane was wrong.':'Lanes '+wl.join(', ')+' were wrong, but the answer is still right.'):'Lanes '+(wl.length?wl.join(', '):'(none)')+' disagreed with the true answer. With two or more wrong lanes the code can no longer fix it.';
-  return '<section class="card" id="c8" data-stage="'+(6+M.L)+'"><h2>8 · Result</h2><p><span class="verdict '+(ok?'ok':'no')+'">'+(ok?'Hardware answer is correct':'Hardware answer is wrong')+'</span></p><table class="t num"><tr><th>exact y</th><th>detector winner</th><th>wrong snaps</th><th>wrong lanes</th></tr><tr><td>'+fmt(M.y)+'</td><td>'+fmt(M.win.v)+'</td><td>'+M.snapErr+'</td><td>'+M.wrong.length+'</td></tr></table><p>'+msg+'</p><p>Each full layer repeats this row 16 times in parallel, one per output.</p></section>';
+  return '<section class="card" id="c8" data-stage="'+(6+M.L)+'"><h2>8 · Result</h2><p><span class="verdict '+(ok?'ok':'no')+'">'+(ok?'Hardware answer is correct':'Hardware answer is wrong')+'</span></p><table class="t num"><tr><th>exact y</th><th>detector winner</th><th>wrong snaps</th><th>wrong lanes</th></tr><tr><td>'+fmt(M.y)+'</td><td>'+fmt(M.win.v)+'</td><td>'+M.snapErr+'</td><td>'+M.wrong.length+'</td></tr></table><p>'+msg+'</p><p>'+(P.mode==='serial'?'A full layer has 16 such rows. With one adder per row they run side by side in '+(P.n-1)+' steps. With one adder for the whole layer they run one after another, 16 × '+(P.n-1)+' steps.':'Each full layer repeats this row 16 times in parallel, one per output.')+'</p></section>';
 }
 function trial(n,sigma){
   var H=7*n,x=[],w=[],y=0,i;
@@ -330,6 +358,15 @@ function trial(n,sigma){
   var res=[],errs=0,wrongN=0;
   D.forEach(function(m,li){
     var a=x.map(function(xi,k){var r=mod(xi,m);return w[k]===1?r:w[k]===-1?mod(-r,m):0;});
+    if(P.mode==='serial'){
+      var acc=a[0];
+      for(var t=1;t<a.length;t++){
+        var s2=(acc+a[t])%m,k3=s2;
+        if(sigma>0){var st2=Math.round(sigma*gauss(Math.random)*m/(2*Math.PI));if(st2){k3=mod(s2+st2,m);errs++;}}
+        acc=k3;
+      }
+      a=[acc];
+    }
     while(a.length>1){
       var b=[];
       for(var j=0;j<a.length;j+=2){
@@ -348,8 +385,8 @@ function trial(n,sigma){
 function cardMC(){
   return '<section class="card" id="c9" data-stage="0"><h2>Check: run many random rows</h2><p>Runs random problems at the current noise and input count and counts how often the detector gets the exact answer. The estimate beside it uses the repo formula: a row fails when two or more different lanes have a wrong snap.</p><div class="btns" style="margin:0 0 8px"><button id="bMC" class="pri">Run 4,000 rows</button></div><div id="mcout" class="kv">Press the button.</div></section>';
 }
-function stages(){var L=Math.log2(P.n),a=['Problem','Encode','Weights'];for(var i=1;i<=L;i++)a.push('Add '+i);return a.concat(['Detectors','Winner','Requantize','Result']);}
-function stageCard(s){var L=Math.log2(P.n);if(s<=2)return 'c'+s;if(s<=2+L)return 'c3';return 'c'+(5+(s-3-L));}
+function stages(){var L=nl(),a=['Problem','Encode','Weights'];for(var i=1;i<=L;i++)a.push((P.mode==='serial'?'Step ':'Add ')+i);return a.concat(['Detectors','Winner','Requantize','Result']);}
+function stageCard(s){var L=nl();if(s<=2)return 'c'+s;if(s<=2+L)return 'c3';return 'c'+(5+(s-3-L));}
 function apply(){
   var list=stages(),last=list.length-1;
   if(P.stage>last)P.stage=last;
@@ -360,12 +397,13 @@ function apply(){
 }
 function bomText(){
   var n=P.n,adds=(n-1)*5,terms=(n-1)*340,N=14*n+1;
+  if(P.mode==='serial'){document.getElementById('bom').innerHTML='Parts in this row (serial): <b>5</b> switch-adds, one per lane (<b>340</b> switch terms, reused <b>'+(n-1)+'</b> times), <b>5</b> snaps (also reused), <b>40</b> hold wires, <b>'+N+'</b> detectors (<b>'+(5*N)+'</b> taps), 1 winner-take-all, 8 requantize groups. <b>Plus, not counted:</b> a 3-way weight select on each of the 40 wires, an input pick (or streaming), and a step counter. The tree layout would use '+terms+' switch terms and '+adds+' snaps.';return;}
   document.getElementById('bom').innerHTML='Parts in this row: <b>'+(n*40)+'</b> weight wire runs (0 devices), <b>'+adds+'</b> switch-adds (<b>'+terms+'</b> switch terms), <b>'+adds+'</b> snaps, <b>'+N+'</b> detectors (<b>'+(5*N)+'</b> taps), 1 winner-take-all, 8 requantize groups. A full 16 × 16 layer has 16 such rows with 16 inputs each.';
 }
 function render(){
   M=run();
   if(!P.sel)P.sel=defaultSel();
-  document.getElementById('main').innerHTML=cardProblem()+cardEncode()+cardWire()+cardTree()+cardInsp()+cardDet()+cardWin()+cardReq()+cardRes()+cardMC();
+  document.getElementById('main').innerHTML=cardProblem()+cardEncode()+cardWire()+(P.mode==='serial'?cardSerial():cardTree())+cardInsp()+cardDet()+cardWin()+cardReq()+cardRes()+cardMC();
   bomText();apply();
 }
 function scrollCard(){
@@ -381,10 +419,10 @@ function play(){
     var last=stages().length-1;
     if(P.stage>=last){stop();return;}
     P.stage++;apply();scrollCard();
-  },1400);
+  },P.mode==='serial'?1000:1400);
 }
 function inject(){
-  var li=Math.floor(Math.random()*5),l=1+Math.floor(Math.random()*M.L),cnt=P.n/Math.pow(2,l),j=Math.floor(Math.random()*cnt);
+  var li=Math.floor(Math.random()*5),l=1+Math.floor(Math.random()*M.L),cnt=P.mode==='serial'?1:P.n/Math.pow(2,l),j=Math.floor(Math.random()*cnt);
   var key=li+','+l+','+j;P.forced[key]=Math.random()<0.5?-1:1;P.sel=key;render();
   var el=document.getElementById('c4');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -419,6 +457,7 @@ document.addEventListener('change',function(e){
   if(t.hasAttribute&&t.hasAttribute('data-x')){var v=Math.max(-7,Math.min(7,parseInt(t.value,10)||0));P.x[+t.getAttribute('data-x')]=v;render();}
   else if(t.hasAttribute&&t.hasAttribute('data-w')){P.w[+t.getAttribute('data-w')]=+t.value;render();}
 });
+document.getElementById('selM').addEventListener('change',function(e){P.mode=e.target.value;P.stage=999;P.forced={};P.sel=null;stop();render();});
 document.getElementById('selN').addEventListener('change',function(e){P.n=+e.target.value;P.stage=999;newProblem();stop();render();});
 document.getElementById('sig').addEventListener('input',function(e){P.sigma=+e.target.value;document.getElementById('sigv').textContent=P.sigma.toFixed(3);render();});
 document.getElementById('bNew').addEventListener('click',function(){newProblem();render();});
