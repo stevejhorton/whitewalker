@@ -235,6 +235,10 @@ function laneTree(li){
   }
   return s+'</g></svg>';
 }
+function macro(){
+  var n=P.n,parts=D.map(function(m,li){var ok=M.lanes[li].res===mod(M.y,m);return 'mod '+m+': ideal <b>'+mod(M.y,m)+'</b>, read <b'+(ok?'':' style="color:var(--bad)"')+'>'+M.lanes[li].res+'</b>';}).join(' · ');
+  return '<div class="kv" style="margin:0 0 10px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px"><b>Big picture:</b> this row adds '+n+' weighted inputs, y = Σ wᵢ·xᵢ = <b>'+fmt(M.y)+'</b>. Each "+" below adds just two numbers, '+(n-1)+' times in all, and each lane keeps only the remainder of the running sum. If nothing goes wrong, lane m ends at y mod m.<br>'+parts+'</div>';
+}
 function laneSerial(li){
   var m=D[li],L=M.L,rowH=24,bw=m*PITCH,x1=34,xp=x1+bw+10,x2=xp+34,xa=x2+bw+6,x3=xa+20,W=x3+bw+60,Hh=L*rowH+26;
   var s='<svg width="'+W+'" height="'+Hh+'" viewBox="0 0 '+W+' '+Hh+'" role="img" aria-label="Serial accumulator for lane mod '+m+'">';
@@ -259,6 +263,7 @@ function cardSerial(){
     body+='<div class="lane" style="--lc:'+LC[li]+'"><h3>Lane mod '+m+' · one switch-add ('+(m*m)+' terms) and one snap, used '+L+' times · final residue <span class="num">'+M.lanes[li].res+'</span></h3><div class="scroll">'+laneSerial(li)+'</div></div>';
   }
   var flow='<div class="kv" style="margin:0 0 8px">Each step: <b>input select</b> → <b>weight select</b> → <b>switch-add</b> (with the held sum) → <b>snap</b> → <b>hold</b> → back into the switch-add. Hold, selects and step counter are not modelled.</div>';
+  flow=macro()+flow;
   return '<section class="card" id="c3" data-stage="3"><h2>4 · Serial accumulator: one adder, reused '+L+' times</h2><p>Per lane there is one switch-add and one snap. Each step adds the next weighted input to the held sum, snaps it clean, and holds it for the next step. That is '+L+' snaps in a row, the same number as the tree, so the noise model is the same. The difference is time: '+L+' steps instead of '+Math.log2(n)+' levels. A red wire is a snap that landed one place off. Tap a "+" to inspect it.</p>'+flow+body+'</section>';
 }
 function cardTree(){
@@ -267,6 +272,7 @@ function cardTree(){
     var m=D[li];
     body+='<div class="lane" style="--lc:'+LC[li]+'"><h3>Lane mod '+m+' · '+(n-1)+' switch-adds × '+(m*m)+' terms = '+((n-1)*m*m)+' terms · '+(n-1)+' snaps · final residue <span class="num">'+M.lanes[li].res+'</span></h3><div class="scroll">'+laneTree(li)+'</div></div>';
   }
+  body=macro()+body;
   return '<section class="card" id="c3" data-stage="3"><h2>4 · Add tree: switch-add, then snap, level by level</h2><p>Each "+" adds two residues by rotation (the switch grid, below) and then snaps the result back to one clean wire. Pairs add, then pairs of pairs. '+M.L+' levels for '+n+' inputs. A red wire is a snap that landed one place off. Tap a "+" to inspect it.</p>'+body+'</section>';
 }
 function dial(m,s,noise,k,color){
