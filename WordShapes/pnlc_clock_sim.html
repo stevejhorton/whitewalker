@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PNLc Clock Layer Simulator</title>
+<meta name="claude:search" content="An interactive simulator of one output row of a residue-number-system neural layer built from small clock lanes. Step through a dot product from the math problem, through weight wiring, snapped add trees, a detector array and requantize wiring, with a noise slider, error injection and a per-node inspector. Looks like a technical signal-flow explorer with colored one-hot wires.">
+<style>
+:root{--bg:#f6f5f1;--ink:#1d2327;--mut:#5d6870;--line:#cfd3d1;--card:#ffffff;--acc:#0f6e56;--bad:#b42318;--ok:#2e7d32;--w0:#f1f3f2;--w1:#e4e8e6;--true:#c2410c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14181a;--ink:#e6eae8;--mut:#9aa6ab;--line:#3a4347;--card:#1c2124;--acc:#4cc9a0;--bad:#ff8a7a;--ok:#7ccf84;--w0:#232a2d;--w1:#2c3438;--true:#ffa563;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14181a;--ink:#e6eae8;--mut:#9aa6ab;--line:#3a4347;--card:#1c2124;--acc:#4cc9a0;--bad:#ff8a7a;--ok:#7ccf84;--w0:#232a2d;--w1:#2c3438;--true:#ffa563;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:980px;margin:0 auto;padding:18px 16px 60px}
+h1{font-size:22px;line-height:1.2;margin:0 0 6px;text-wrap:balance}
+h2{font-size:16px;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 14px;max-width:70ch}
+.mono,.num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+</style>
+<div class="wrap" style="padding-bottom:0">
+<h1>One output row, start to finish</h1>
+<p class="sub">One output row of a ternary layer, computed in five clock lanes (moduli 5, 7, 8, 9, 11). Pick 4, 8 or 16 inputs and watch them flow through every part: weight wiring, add trees with a snap after each add, the detector array, the winner, and the requantize step into the next layer. Tap any "+" box to open it. Behavioural model only: independent Gaussian phase noise per snap, no circuit effects.</p>
+</div>
+<style>
+.ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.ctl label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut)}
+button,select,input[type=number]{font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:7px;padding:5px 9px}
+button{cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:focus-visible,select:focus-visible,input:focus-visible,[data-node]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button.pri{color:#06241b}}
+input[type=range]{width:150px;accent-color:var(--acc)}
+.bom{font-size:12.5px;color:var(--mut);margin:0 0 10px}
+.bom b{color:var(--ink);font-weight:600}
+.steps{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;position:sticky;top:0;background:var(--bg);z-index:5}
+.chip{flex:none;border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:12px;background:var(--card);color:var(--mut)}
+.chip.done{border-color:var(--acc);color:var(--ink)}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .chip.on{color:#06241b}}
+</style>
+<div class="wrap" style="padding-top:0;padding-bottom:0">
+<div class="ctl">
+<label>Inputs <select id="selN"><option>4</option><option>8</option><option>16</option></select></label>
+<label>Noise per snap <input id="sig" type="range" min="0" max="0.2" step="0.005" value="0.08"><span id="sigv" class="mono">0.080</span> rad</label>
+<button id="bNew" class="pri">New problem</button>
+<button id="bInj">Inject a wrong snap</button>
+<button id="bClr">Clear injected</button>
+</div>
+<div class="ctl">
+<button id="bPlay" class="pri">Play from start</button>
+<button id="bPrev">Back</button>
+<button id="bNext">Next</button>
+<button id="bAll">Show all</button>
+</div>
+<p class="bom" id="bom"></p>
+<nav class="steps" id="steps" aria-label="Stages"></nav>
+<main id="main"></main>
+</div>
+<style>
+.card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:0 0 14px;background:var(--card);transition:opacity .35s,border-color .35s}
+.card.future{opacity:.3}
+.card.now{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.card p{margin:0 0 8px;color:var(--mut);font-size:14px;max-width:75ch}
+.card p b{color:var(--ink)}
+.scroll{overflow-x:auto;padding-bottom:4px}
+.rw{display:flex;align-items:center;gap:10px;font-size:13px;min-height:22px}
+.lbl{width:170px;flex:none;white-space:nowrap}
+.hdr{display:flex;gap:10px;margin-bottom:2px;font-size:11px;color:var(--mut)}
+.terms{display:flex;flex-wrap:wrap;gap:8px}
+.term{display:flex;flex-direction:column;gap:4px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:12px;color:var(--mut)}
+.term input[type=number]{width:52px;text-align:center}
+.term .pr{color:var(--ink);font-weight:600}
+.big{font-size:17px;color:var(--ink)!important}
+.lane{border-left:4px solid var(--lc);padding-left:10px;margin:0 0 12px}
+.lane h3{font-size:13px;margin:0 0 4px;font-weight:600}
+.el{transition:opacity .4s}
+.el.fut{opacity:.08}
+.nd rect{fill:var(--w0);stroke:var(--mut);stroke-width:1;cursor:pointer}
+.nd:hover rect{stroke:var(--acc)}
+.nd.sel rect{stroke:var(--acc);stroke-width:2.5}
+.nd.er rect{stroke:var(--bad);stroke-width:2}
+.nd text{fill:var(--ink);font-size:13px;text-anchor:middle;pointer-events:none}
+.insp{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.insp>div{min-width:0}
+.kv{font-size:13px;color:var(--mut);line-height:1.7}
+.kv b{color:var(--ink);font-weight:600}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.grid{cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut);margin:6px 0 0}
+.sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px;border:1px solid var(--line)}
+.bins{display:flex;gap:8px;align-items:flex-end;height:96px;margin:8px 0}
+.bin{flex:1;min-width:34px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:11px;color:var(--mut)}
+.bin div{width:100%;background:var(--w1);border:1px solid var(--line);border-radius:4px 4px 0 0}
+.bin.hit div{background:var(--acc);border-color:var(--acc)}
+.bin.tru div{outline:2px dashed var(--true)}
+.verdict{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:600;font-size:13px}
+.verdict.ok{background:color-mix(in srgb,var(--ok) 20%,transparent);color:var(--ok)}
+.verdict.no{background:color-mix(in srgb,var(--bad) 20%,transparent);color:var(--bad)}
+.top{display:flex;align-items:center;gap:10px;font-size:13px;margin:3px 0}
+.pips{display:flex;gap:3px}
+.pip{width:12px;height:12px;border-radius:2px;border:1px solid var(--line)}
+.pip.on{background:var(--acc);border-color:var(--acc)}
+.foot{font-size:12px;color:var(--mut);margin-top:18px;max-width:75ch}
+table.t{border-collapse:collapse;font-size:13px;margin:6px 0}
+table.t td,table.t th{border:1px solid var(--line);padding:4px 10px;text-align:right}
+table.t th{color:var(--mut);font-weight:500}
+</style>
+<div class="wrap" style="padding-top:0"><p class="foot">Model: noise on each snap is Gaussian phase noise (standard deviation set by the slider, in radians of a full turn of 2π). A snap lands one residue away when the noise passes half the lane spacing, π/m. The detector scores each possible value by how many lanes agree with it, and the highest score wins (ties go to the lowest value, as in the repo simulations, rows BG to BN). Weights are ternary (-1, 0, +1) and inputs are -7..7, so the range is 14n+1 values. One wrong lane is always corrected while the range stays under 280 (up to 19 inputs).</p></div>
+<script>
+(function(){
+'use strict';
+var D=[5,7,8,9,11],LC=['#1d9e75','#7f77dd','#d85a30','#ba7517','#378add'];
+var PITCH=10,CELL=9,GAP=18,laneX=[],ROWW;
+(function(){var x=0;D.forEach(function(m){laneX.push(x);x+=m*PITCH+GAP;});ROWW=laneX[4]+D[4]*PITCH;})();
+var mod=function(a,m){return((a%m)+m)%m;};
+var fmt=function(v){return v<0?'−'+(-v):String(v);};
+var sgn=function(v){return v>0?'+'+v:fmt(v);};
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(r){var u=0,v;while(!u)u=r();v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function erfc(x){var z=Math.abs(x),t=1/(1+0.5*z);var r=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));return x>=0?r:2-r;}
+var Q=function(x){return 0.5*erfc(x/Math.SQRT2);};
+
+var P={n:4,x:[],w:[],sigma:0.08,seed:3,noiseSeed:5,forced:{},sel:null,selDet:null,stage:999},M=null,timer=null;
+
+function newProblem(){
+  var r=mulberry(P.seed++);P.x=[];P.w=[];
+  for(var i=0;i<P.n;i++){P.x.push(Math.floor(r()*15)-7);P.w.push([-1,0,1][Math.floor(r()*3)]);}
+  if(P.w.every(function(v){return v===0;}))P.w[0]=1;
+  P.forced={};P.sel=null;P.selDet=null;P.noiseSeed=P.seed*7+1;
+}
+
+function run(){
+  var n=P.n,L=Math.log2(n),H=7*n,q=n,rng=mulberry(P.noiseSeed);
+  var y=0;for(var i=0;i<n;i++)y+=P.w[i]*P.x[i];
+  var snapErr=0,lanes=D.map(function(m,li){
+    var enc=P.x.map(function(xi){return mod(xi,m);});
+    var wired=enc.map(function(r,i){return P.w[i]===1?r:P.w[i]===-1?mod(-r,m):0;});
+    var levels=[wired.map(function(v){return{k:v};})];
+    for(var l=1;l<=L;l++){
+      var prev=levels[l-1],cur=[];
+      for(var j=0;j<prev.length/2;j++){
+        var a=prev[2*j].k,b=prev[2*j+1].k,s=(a+b)%m,key=li+','+l+','+j;
+        var noise=P.sigma*gauss(rng),f=P.forced[key];
+        if(f)noise=f*2*Math.PI/m;
+        var step=Math.round(noise*m/(2*Math.PI)),k=mod(s+step,m),err=k!==s;
+        if(err)snapErr++;
+        cur.push({a:a,b:b,s:s,noise:noise,k:k,err:err,key:key,forced:!!f});
+      }
+      levels.push(cur);
+    }
+    return{m:m,enc:enc,wired:wired,levels:levels,res:levels[L][0].k};
+  });
+  var dets=[],best=-1;
+  for(var v=-H;v<=H;v++){
+    var sc=0,match=[];
+    for(var li2=0;li2<5;li2++){var ok=mod(v,D[li2])===lanes[li2].res;match.push(ok);if(ok)sc++;}
+    dets.push({v:v,sc:sc,match:match});if(sc>best)best=sc;
+  }
+  var tied=dets.filter(function(d){return d.sc===best;}),win=tied[0];
+  var hf=function(v){return Math.min(7,Math.floor(Math.max(v,0)/q));};
+  var wrong=[];lanes.forEach(function(ln,li){if(ln.res!==mod(y,ln.m))wrong.push(li);});
+  return{n:n,L:L,H:H,q:q,y:y,lanes:lanes,dets:dets,best:best,tied:tied,win:win,hf:hf,wrong:wrong,snapErr:snapErr};
+}
+
+function bar(m,hot,x,y,color,err){
+  var s='';
+  for(var i=0;i<m;i++){
+    var on=i===hot;
+    s+='<rect x="'+(x+i*PITCH)+'" y="'+y+'" width="'+CELL+'" height="'+CELL+'" rx="1.5" fill="'+(on?(err?'var(--bad)':color):'none')+'" stroke="'+(on?(err?'var(--bad)':color):'var(--line)')+'" stroke-width="1"/>';
+  }
+  return s;
+}
+function rowSVG(vals,errs){
+  var s='<svg width="'+(ROWW+2)+'" height="13" viewBox="0 0 '+(ROWW+2)+' 13" aria-hidden="true">';
+  D.forEach(function(m,li){s+=bar(m,vals[li],laneX[li]+1,2,LC[li],errs&&errs[li]);});
+  return s+'</svg>';
+}
+function hdrSVG(){
+  var s='<svg width="'+(ROWW+2)+'" height="14" aria-hidden="true">';
+  D.forEach(function(m,li){s+='<text x="'+(laneX[li]+1)+'" y="11" font-size="11" fill="'+LC[li]+'">mod '+m+'</text>';});
+  return s+'</svg>';
+}
+function sub(i){return 'x<sub>'+(i+1)+'</sub>';}
+
+function cardProblem(){
+  var n=P.n,terms='',eq=[];
+  for(var i=0;i<n;i++){
+    terms+='<div class="term"><span>'+sub(i)+'</span><input type="number" min="-7" max="7" value="'+P.x[i]+'" data-x="'+i+'" aria-label="x'+(i+1)+'">'+
+      '<select data-w="'+i+'" aria-label="weight '+(i+1)+'"><option value="-1"'+(P.w[i]===-1?' selected':'')+'>w −1</option><option value="0"'+(P.w[i]===0?' selected':'')+'>w 0</option><option value="1"'+(P.w[i]===1?' selected':'')+'>w +1</option></select>'+
+      '<span class="pr num">'+fmt(P.w[i]*P.x[i])+'</span></div>';
+    eq.push(fmt(P.w[i]*P.x[i]));
+  }
+  return '<section class="card" id="c0" data-stage="0"><h2>1 · The problem</h2><p>One output row of the layer computes <b>y = Σ wᵢ · xᵢ</b>. Edit any input or weight. The product is the bold number under each pair.</p><div class="terms">'+terms+'</div><p class="big num" style="margin-top:10px">y = '+eq.join(' + ').replace(/\+ −/g,'− ')+' = <b>'+fmt(M.y)+'</b></p><p>Range: |y| ≤ 7·'+n+' = '+M.H+', so there are '+(2*M.H+1)+' possible answers. The hardware never adds the numbers directly; it adds their residues in five lanes.</p></section>';
+}
+function cardEncode(){
+  var rows='';
+  for(var i=0;i<P.n;i++){rows+='<div class="rw"><span class="lbl num">'+sub(i)+' = '+fmt(P.x[i])+'</span>'+rowSVG(M.lanes.map(function(l){return l.enc[i];}))+'</div>';}
+  return '<section class="card" id="c1" data-stage="1"><h2>2 · Encode: each value becomes 40 wires</h2><p>A value x goes to five lanes as x mod m. In each lane exactly one wire is high (filled). Lane sizes 5, 7, 8, 9, 11 give 5+7+8+9+11 = 40 wires per value.</p><div class="scroll"><div class="rw"><span class="lbl"></span>'+hdrSVG()+'</div>'+rows+'</div></section>';
+}
+function cardWire(){
+  var rows='';
+  for(var i=0;i<P.n;i++){
+    var w=P.w[i],t=w===1?'straight':w===-1?'reversed':'tied low';
+    rows+='<div class="rw"><span class="lbl num">'+sub(i)+' · w '+sgn(w)+' '+t+'</span>'+rowSVG(M.lanes.map(function(l){return l.wired[i];}))+'</div>';
+  }
+  return '<section class="card" id="c2" data-stage="2"><h2>3 · Weight wiring: 0 devices</h2><p>The weight is fixed wiring. +1 connects wire r to wire r. −1 connects r to m−r (a reversed bus). 0 ties the lane to its zero wire. Nothing switches and nothing adds noise here. The result is the product w·x as a residue.</p><div class="scroll"><div class="rw"><span class="lbl"></span>'+hdrSVG()+'</div>'+rows+'</div></section>';
+}
+function laneTree(li){
+  var m=D[li],n=P.n,L=M.L,rowH=22,colW=m*PITCH+56,W=colW*(L+1)+24,Hh=n*rowH+10;
+  var ys=[];ys[0]=[];for(var i=0;i<n;i++)ys[0].push(i*rowH+rowH/2+4);
+  for(var l=1;l<=L;l++){ys[l]=[];for(var j=0;j<ys[l-1].length/2;j++)ys[l].push((ys[l-1][2*j]+ys[l-1][2*j+1])/2);}
+  var exit=function(l){return l===0?m*PITCH+2:l*colW+30+m*PITCH+2;};
+  var s='<svg width="'+W+'" height="'+Hh+'" viewBox="0 0 '+W+' '+Hh+'" role="img" aria-label="Add tree for lane mod '+m+'"><g transform="translate(20,0)">';
+  s+='<g class="el" data-stage="2">';
+  for(var i2=0;i2<n;i2++){s+='<text x="-18" y="'+(ys[0][i2]+4)+'" font-size="10" fill="var(--mut)">'+(i2+1)+'</text>'+bar(m,M.lanes[li].levels[0][i2].k,0,ys[0][i2]-CELL/2,LC[li]);}
+  s+='</g>';
+  for(var lv=1;lv<=L;lv++){
+    s+='<g class="el" data-stage="'+(2+lv)+'">';
+    M.lanes[li].levels[lv].forEach(function(nd,j){
+      var nx=lv*colW,y=ys[lv][j],sel=P.sel===nd.key;
+      [0,1].forEach(function(c){var y1=ys[lv-1][2*j+c],x1=exit(lv-1),xm=(x1+nx)/2;s+='<path d="M'+x1+' '+y1+'H'+xm+'V'+y+'H'+nx+'" fill="none" stroke="var(--mut)" stroke-width="1" opacity=".6"/>';});
+      s+='<g class="nd'+(sel?' sel':'')+(nd.err?' er':'')+'" data-node="'+nd.key+'" tabindex="0" role="button" aria-label="Open add node"><rect x="'+nx+'" y="'+(y-10)+'" width="24" height="20" rx="4"/><text x="'+(nx+12)+'" y="'+(y+5)+'">+</text></g>';
+      s+=bar(m,nd.k,nx+30,y-CELL/2,LC[li],nd.err);
+      if(nd.err)s+='<text x="'+(nx+30+m*PITCH+6)+'" y="'+(y+4)+'" font-size="11" fill="var(--bad)">wrong</text>';
+    });
+    s+='</g>';
+  }
+  return s+'</g></svg>';
+}
+function cardTree(){
+  var n=P.n,body='';
+  for(var li=0;li<5;li++){
+    var m=D[li];
+    body+='<div class="lane" style="--lc:'+LC[li]+'"><h3>Lane mod '+m+' · '+(n-1)+' switch-adds × '+(m*m)+' terms = '+((n-1)*m*m)+' terms · '+(n-1)+' snaps · final residue <span class="num">'+M.lanes[li].res+'</span></h3><div class="scroll">'+laneTree(li)+'</div></div>';
+  }
+  return '<section class="card" id="c3" data-stage="3"><h2>4 · Add tree: switch-add, then snap, level by level</h2><p>Each "+" adds two residues by rotation (the switch grid, below) and then snaps the result back to one clean wire. Pairs add, then pairs of pairs. '+M.L+' levels for '+n+' inputs. A red wire is a snap that landed one place off. Tap a "+" to inspect it.</p>'+body+'</section>';
+}
+function dial(m,s,noise,k,color){
+  var cx=85,cy=85,r=62,ang=function(i){return 2*Math.PI*i/m;};
+  var pt=function(a,rad){return[cx+rad*Math.sin(a),cy-rad*Math.cos(a)];};
+  var o='<svg width="170" height="170" viewBox="0 0 170 170" role="img" aria-label="Phase dial for the snap">';
+  for(var i=0;i<m;i++){
+    var p1=pt(ang(i-0.5),r),p2=pt(ang(i+0.5),r);
+    o+='<path d="M'+cx+' '+cy+'L'+p1[0].toFixed(1)+' '+p1[1].toFixed(1)+'A'+r+' '+r+' 0 0 1 '+p2[0].toFixed(1)+' '+p2[1].toFixed(1)+'Z" fill="'+(i===k?color:'var(--w'+(i%2)+')')+'" fill-opacity="'+(i===k?0.35:1)+'" stroke="var(--line)"/>';
+    var t=pt(ang(i),r+11);
+    o+='<text x="'+t[0].toFixed(1)+'" y="'+(t[1]+4).toFixed(1)+'" font-size="11" text-anchor="middle" fill="var(--mut)">'+i+'</text>';
+  }
+  var a=pt(ang(s),r-4),b=pt(ang(s)+noise,r-4);
+  o+='<line x1="'+cx+'" y1="'+cy+'" x2="'+a[0].toFixed(1)+'" y2="'+a[1].toFixed(1)+'" stroke="var(--ink)" stroke-width="2"/>';
+  o+='<line x1="'+cx+'" y1="'+cy+'" x2="'+b[0].toFixed(1)+'" y2="'+b[1].toFixed(1)+'" stroke="'+(k!==s?'var(--bad)':color)+'" stroke-width="2" stroke-dasharray="4 3"/>';
+  o+='<circle cx="'+b[0].toFixed(1)+'" cy="'+b[1].toFixed(1)+'" r="4" fill="'+(k!==s?'var(--bad)':color)+'"/><circle cx="'+cx+'" cy="'+cy+'" r="3" fill="var(--ink)"/></svg>';
+  return o;
+}
+function switchGrid(m,a,b,s,color){
+  var c=15,W=m*c+22,o='<svg width="'+W+'" height="'+(m*c+22)+'" viewBox="0 0 '+W+' '+(m*c+22)+'" role="img" aria-label="Switch grid">';
+  for(var j=0;j<m;j++)o+='<text x="'+(22+j*c+c/2)+'" y="10" font-size="9" text-anchor="middle" fill="var(--mut)">B'+j+'</text>';
+  for(var i=0;i<m;i++){
+    o+='<text x="18" y="'+(22+i*c+c/2+3)+'" font-size="9" text-anchor="end" fill="var(--mut)">A'+i+'</text>';
+    for(var j2=0;j2<m;j2++){
+      var k=(i+j2)%m,act=i===a&&j2===b,same=k===s;
+      o+='<rect x="'+(22+j2*c)+'" y="'+(22+i*c-4)+'" width="'+c+'" height="'+c+'" fill="'+(act?color:same?color:'none')+'" fill-opacity="'+(act?1:0.22)+'" stroke="var(--line)"/><text x="'+(22+j2*c+c/2)+'" y="'+(22+i*c+c/2-1)+'" font-size="8" text-anchor="middle" fill="'+(act?'#fff':'var(--mut)')+'">'+k+'</text>';
+    }
+  }
+  return o+'</svg>';
+}
+function defaultSel(){
+  for(var li=0;li<5;li++)for(var l=1;l<=M.L;l++)for(var j=0;j<M.lanes[li].levels[l].length;j++)if(M.lanes[li].levels[l][j].err)return M.lanes[li].levels[l][j].key;
+  return '4,1,0';
+}
+function cardInsp(){
+  if(!P.sel||!M.lanes[+P.sel.split(',')[0]]||!M.lanes[+P.sel.split(',')[0]].levels[+P.sel.split(',')[1]]||!M.lanes[+P.sel.split(',')[0]].levels[+P.sel.split(',')[1]][+P.sel.split(',')[2]])P.sel=defaultSel();
+  var p=P.sel.split(',').map(Number),li=p[0],l=p[1],j=p[2],m=D[li],nd=M.lanes[li].levels[l][j],col=LC[li];
+  var margin=Math.PI/m,ratio=Math.abs(nd.noise)/margin;
+  var kv='<div class="kv"><b>Lane mod '+m+' · level '+l+' · add #'+(j+1)+'</b><br>A = '+nd.a+', B = '+nd.b+'<br>Row A<sub>'+nd.a+'</sub> opens, column B<sub>'+nd.b+'</sub> passes through to output wire (<b>'+nd.a+' + '+nd.b+'</b>) mod '+m+' = <b>'+nd.s+'</b><br>Phase noise at the snap: <b class="num">'+nd.noise.toFixed(3)+' rad</b> (margin π/'+m+' = '+margin.toFixed(3)+' rad, '+(ratio*100).toFixed(0)+'% of the way to a wrong snap)<br>Snapped to wire <b>'+nd.k+'</b>'+(nd.err?' <b style="color:var(--bad)">(wrong: ideal was '+nd.s+')</b>':' (correct)')+(nd.forced?'<br><i>This snap was forced.</i>':'')+'</div>';
+  var btns='<div class="btns"><button data-act="force" data-d="1">Force +1</button><button data-act="force" data-d="-1">Force −1</button><button data-act="unforce">Clear this</button></div>';
+  return '<section class="card" id="c4" data-stage="3"><h2>Inspector: one switch-add and its snap</h2><div class="insp"><div>'+kv+btns+'</div><div><div class="kv"><b>Switch grid</b> (each cell shows its output wire; shaded cells feed wire '+nd.s+')</div>'+switchGrid(m,nd.a,nd.b,nd.s,col)+'</div><div><div class="kv"><b>Snap</b>: solid hand = ideal, dashed = noisy</div>'+dial(m,nd.s,nd.noise,nd.k,col)+'</div></div></section>';
+}
+function cardDet(){
+  var N=M.dets.length,cols=Math.ceil(Math.sqrt(N)),cs=16,rows=Math.ceil(N/cols);
+  var op=[0.05,0.12,0.22,0.42,0.7,1],cnt=[0,0,0,0,0,0];
+  var s='<svg class="grid" width="'+(cols*cs)+'" height="'+(rows*cs)+'" role="img" aria-label="Detector scores">';
+  M.dets.forEach(function(d,i){
+    cnt[d.sc]++;
+    var x=(i%cols)*cs,y=Math.floor(i/cols)*cs,isw=d.v===M.win.v,ist=d.v===M.y;
+    s+='<rect data-det="'+d.v+'" x="'+x+'" y="'+y+'" width="'+(cs-2)+'" height="'+(cs-2)+'" rx="2" fill="var(--acc)" fill-opacity="'+op[d.sc]+'" stroke="'+(isw?'var(--ink)':ist?'var(--true)':'var(--line)')+'" stroke-width="'+(isw?2.5:ist?2:0.5)+'"'+(ist&&!isw?' stroke-dasharray="3 2"':'')+'><title>value '+fmt(d.v)+', score '+d.sc+'</title></rect>';
+  });
+  s+='</svg>';
+  if(P.selDet===null||P.selDet<-M.H||P.selDet>M.H)P.selDet=M.win.v;
+  var d=M.dets[P.selDet+M.H],taps='<svg width="'+(ROWW+2)+'" height="34" aria-hidden="true">';
+  D.forEach(function(m,li){
+    var t=mod(d.v,m),ok=d.match[li];
+    taps+=bar(m,M.lanes[li].res,laneX[li]+1,2,LC[li]);
+    var tx=laneX[li]+1+t*PITCH+CELL/2;
+    taps+='<path d="M'+tx+' 14L'+(tx-4)+' 22L'+(tx+4)+' 22Z" fill="'+(ok?'var(--ok)':'var(--bad)')+'"/><text x="'+tx+'" y="32" font-size="9" text-anchor="middle" fill="'+(ok?'var(--ok)':'var(--bad)')+'">'+(ok?'ok':'no')+'</text>';
+  });
+  taps+='</svg>';
+  return '<section class="card" id="c5" data-stage="'+(3+M.L)+'"><h2>5 · Detector array: one detector per possible value</h2><p>There are <b>'+M.dets.length+'</b> detectors, one for each value from '+fmt(-M.H)+' to '+M.H+' (read left to right, top to bottom). Each detector taps one wire in each lane, the wire for its own value mod m, and sums the five taps. Dark means more lanes agree. Black outline: the winner. Orange dashed: the true answer, when it is not the winner. Tap a cell to see its five taps.</p><div class="scroll">'+s+'</div><div class="legend"><span>Detectors by score:</span><span><i class="sw" style="background:var(--acc)"></i>5 agree: '+cnt[5]+'</span><span>4: '+cnt[4]+'</span><span>3: '+cnt[3]+'</span><span>2 or less: '+(cnt[2]+cnt[1]+cnt[0])+'</span></div><p style="margin-top:10px"><b>Detector for value '+fmt(d.v)+'</b>: score '+d.sc+' of 5. Filled wires are the lane results from the tree. Each marker is where this detector taps.</p><div class="scroll"><div class="rw"><span class="lbl"></span>'+hdrSVG()+'</div><div class="rw"><span class="lbl num">taps for '+fmt(d.v)+'</span>'+taps+'</div></div></section>';
+}
+function cardWin(){
+  var sorted=M.dets.slice().sort(function(a,b){return b.sc-a.sc||a.v-b.v;}).slice(0,6),rows='';
+  sorted.forEach(function(d,i){
+    var pips='';for(var k=0;k<5;k++)pips+='<span class="pip'+(k<d.sc?' on':'')+'"></span>';
+    rows+='<div class="top"><span class="num" style="width:52px">'+fmt(d.v)+'</span><span class="pips">'+pips+'</span><span>'+(i===0?'<b>winner</b>':'')+(d.v===M.y&&i!==0?'true answer':'')+(d.v===M.y&&i===0?' (true answer)':'')+'</span></div>';
+  });
+  var note=M.tied.length>1?'<b style="color:var(--bad)">'+M.tied.length+' detectors tie at score '+M.best+'.</b> Real hardware would see an unresolved tie; the simulation takes the lowest value.':'One detector has the top score, so the winner is unambiguous.';
+  return '<section class="card" id="c6" data-stage="'+(4+M.L)+'"><h2>6 · Winner-take-all: pick the highest score</h2><p>A winner-take-all circuit compares all '+M.dets.length+' detector sums and keeps only the largest. '+note+'</p>'+rows+'</section>';
+}
+function cardReq(){
+  var q=M.q,cnt=[],h=M.hf(M.win.v),ht=M.hf(M.y);
+  for(var k=0;k<8;k++)cnt.push(0);
+  M.dets.forEach(function(d){cnt[M.hf(d.v)]++;});
+  var mx=Math.max.apply(null,cnt),bins='';
+  for(var k2=0;k2<8;k2++)bins+='<div class="bin'+(k2===h?' hit':'')+(k2===ht&&ht!==h?' tru':'')+'"><div style="height:'+Math.max(3,Math.round(70*cnt[k2]/mx))+'px"></div>h='+k2+'<br>'+cnt[k2]+'</div>';
+  return '<section class="card" id="c7" data-stage="'+(5+M.L)+'"><h2>7 · Requantize wiring: ReLU and clamp, then the next layer</h2><p>The winning detector line is wired into one of 8 groups: h = min(7, max(v, 0) ÷ '+q+'). Negative values and values below '+q+' all land in h = 0. That is the ReLU, done by wiring the detector outputs together. Bar height is how many detectors feed each group. The lit group is '+(h===ht?'correct':'<b style="color:var(--bad)">different from the true group (orange dashed)</b>')+'.</p><div class="bins">'+bins+'</div><p><b>Next layer input</b>: h = '+h+' becomes five residues on the same 40 wires:</p><div class="scroll"><div class="rw"><span class="lbl"></span>'+hdrSVG()+'</div><div class="rw"><span class="lbl num">h = '+h+'</span>'+rowSVG(D.map(function(m){return mod(h,m);}))+'</div></div></section>';
+}
+function cardRes(){
+  var ok=M.win.v===M.y,wl=M.wrong.map(function(i){return D[i];});
+  var msg=ok?(M.wrong.length===1?'One lane ('+wl[0]+') was wrong and the detector still found the right value.':M.wrong.length===0?'No lane was wrong.':'Lanes '+wl.join(', ')+' were wrong, but the answer is still right.'):'Lanes '+(wl.length?wl.join(', '):'(none)')+' disagreed with the true answer. With two or more wrong lanes the code can no longer fix it.';
+  return '<section class="card" id="c8" data-stage="'+(6+M.L)+'"><h2>8 · Result</h2><p><span class="verdict '+(ok?'ok':'no')+'">'+(ok?'Hardware answer is correct':'Hardware answer is wrong')+'</span></p><table class="t num"><tr><th>exact y</th><th>detector winner</th><th>wrong snaps</th><th>wrong lanes</th></tr><tr><td>'+fmt(M.y)+'</td><td>'+fmt(M.win.v)+'</td><td>'+M.snapErr+'</td><td>'+M.wrong.length+'</td></tr></table><p>'+msg+'</p><p>Each full layer repeats this row 16 times in parallel, one per output.</p></section>';
+}
+function trial(n,sigma){
+  var H=7*n,x=[],w=[],y=0,i;
+  for(i=0;i<n;i++){x.push(Math.floor(Math.random()*15)-7);w.push(Math.floor(Math.random()*3)-1);y+=x[i]*w[i];}
+  var res=[],errs=0,wrongN=0;
+  D.forEach(function(m,li){
+    var a=x.map(function(xi,k){var r=mod(xi,m);return w[k]===1?r:w[k]===-1?mod(-r,m):0;});
+    while(a.length>1){
+      var b=[];
+      for(var j=0;j<a.length;j+=2){
+        var s=(a[j]+a[j+1])%m,k2=s;
+        if(sigma>0){var st=Math.round(sigma*gauss(Math.random)*m/(2*Math.PI));if(st){k2=mod(s+st,m);errs++;}}
+        b.push(k2);
+      }
+      a=b;
+    }
+    res.push(a[0]);if(a[0]!==mod(y,m))wrongN++;
+  });
+  var best=-1,win=0;
+  for(var v=-H;v<=H;v++){var sc=0;for(var li2=0;li2<5;li2++)if(mod(v,D[li2])===res[li2])sc++;if(sc>best){best=sc;win=v;}}
+  return[win===y?1:0,errs>0?1:0,wrongN>=2?1:0];
+}
+function cardMC(){
+  return '<section class="card" id="c9" data-stage="0"><h2>Check: run many random rows</h2><p>Runs random problems at the current noise and input count and counts how often the detector gets the exact answer. The estimate beside it uses the repo formula: a row fails when two or more different lanes have a wrong snap.</p><div class="btns" style="margin:0 0 8px"><button id="bMC" class="pri">Run 4,000 rows</button></div><div id="mcout" class="kv">Press the button.</div></section>';
+}
+function stages(){var L=Math.log2(P.n),a=['Problem','Encode','Weights'];for(var i=1;i<=L;i++)a.push('Add '+i);return a.concat(['Detectors','Winner','Requantize','Result']);}
+function stageCard(s){var L=Math.log2(P.n);if(s<=2)return 'c'+s;if(s<=2+L)return 'c3';return 'c'+(5+(s-3-L));}
+function apply(){
+  var list=stages(),last=list.length-1;
+  if(P.stage>last)P.stage=last;
+  document.querySelectorAll('.card[data-stage]').forEach(function(c){c.classList.toggle('future',+c.dataset.stage>P.stage);c.classList.toggle('now',stageCard(P.stage)===c.id);});
+  document.querySelectorAll('.el').forEach(function(e){e.classList.toggle('fut',+e.dataset.stage>P.stage);});
+  var st='';list.forEach(function(nm,i){st+='<button class="chip'+(i===P.stage?' on':i<P.stage?' done':'')+'" data-stage="'+i+'">'+(i+1)+' '+nm+'</button>';});
+  document.getElementById('steps').innerHTML=st;
+}
+function bomText(){
+  var n=P.n,adds=(n-1)*5,terms=(n-1)*340,N=14*n+1;
+  document.getElementById('bom').innerHTML='Parts in this row: <b>'+(n*40)+'</b> weight wire runs (0 devices), <b>'+adds+'</b> switch-adds (<b>'+terms+'</b> switch terms), <b>'+adds+'</b> snaps, <b>'+N+'</b> detectors (<b>'+(5*N)+'</b> taps), 1 winner-take-all, 8 requantize groups. A full 16 × 16 layer has 16 such rows with 16 inputs each.';
+}
+function render(){
+  M=run();
+  if(!P.sel)P.sel=defaultSel();
+  document.getElementById('main').innerHTML=cardProblem()+cardEncode()+cardWire()+cardTree()+cardInsp()+cardDet()+cardWin()+cardReq()+cardRes()+cardMC();
+  bomText();apply();
+}
+function scrollCard(){
+  var c=document.getElementById(stageCard(P.stage));
+  var rm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(c&&c.scrollIntoView)c.scrollIntoView({behavior:rm?'auto':'smooth',block:'start'});
+}
+function stop(){if(timer){clearInterval(timer);timer=null;}document.getElementById('bPlay').textContent='Play from start';}
+function play(){
+  if(timer){stop();return;}
+  P.stage=0;apply();scrollCard();document.getElementById('bPlay').textContent='Pause';
+  timer=setInterval(function(){
+    var last=stages().length-1;
+    if(P.stage>=last){stop();return;}
+    P.stage++;apply();scrollCard();
+  },1400);
+}
+function inject(){
+  var li=Math.floor(Math.random()*5),l=1+Math.floor(Math.random()*M.L),cnt=P.n/Math.pow(2,l),j=Math.floor(Math.random()*cnt);
+  var key=li+','+l+','+j;P.forced[key]=Math.random()<0.5?-1:1;P.sel=key;render();
+  var el=document.getElementById('c4');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
+}
+document.addEventListener('click',function(e){
+  var t=e.target;
+  var nd=t.closest&&t.closest('[data-node]');
+  if(nd){P.sel=nd.getAttribute('data-node');render();return;}
+  var dt=t.closest&&t.closest('[data-det]');
+  if(dt){P.selDet=+dt.getAttribute('data-det');render();return;}
+  var st=t.closest&&t.closest('.chip[data-stage]');
+  if(st){stop();P.stage=+st.getAttribute('data-stage');apply();scrollCard();return;}
+  var ac=t.closest&&t.closest('[data-act]');
+  if(ac){
+    var a=ac.getAttribute('data-act');
+    if(a==='force')P.forced[P.sel]=+ac.getAttribute('data-d');
+    if(a==='unforce')delete P.forced[P.sel];
+    render();return;
+  }
+  if(t.id==='bMC'){
+    var T=4000,ok=0,e1=0,e2=0,i;
+    for(i=0;i<T;i++){var r=trial(P.n,P.sigma);ok+=r[0];e1+=r[1];e2+=r[2];}
+    var pc=D.map(function(m){var q=P.sigma>0?2*Q((Math.PI/m)/P.sigma):0;return 1-Math.pow(1-q,P.n-1);}),pair=0;
+    for(i=0;i<5;i++)for(var j=i+1;j<5;j++)pair+=pc[i]*pc[j];
+    document.getElementById('mcout').innerHTML='At '+P.sigma.toFixed(3)+' rad and '+P.n+' inputs, '+T+' random rows:<br>Exact answer: <b>'+(100*ok/T).toFixed(1)+'%</b> · rows with at least one wrong snap: '+(100*e1/T).toFixed(1)+'% · rows with two or more wrong lanes: '+(100*e2/T).toFixed(2)+'%<br>Estimate from the formula: exact about <b>'+(100*(1-pair)).toFixed(1)+'%</b>';
+  }
+});
+document.addEventListener('keydown',function(e){
+  if((e.key==='Enter'||e.key===' ')&&e.target.getAttribute&&e.target.getAttribute('data-node')){e.preventDefault();P.sel=e.target.getAttribute('data-node');render();}
+});
+document.addEventListener('change',function(e){
+  var t=e.target;
+  if(t.hasAttribute&&t.hasAttribute('data-x')){var v=Math.max(-7,Math.min(7,parseInt(t.value,10)||0));P.x[+t.getAttribute('data-x')]=v;render();}
+  else if(t.hasAttribute&&t.hasAttribute('data-w')){P.w[+t.getAttribute('data-w')]=+t.value;render();}
+});
+document.getElementById('selN').addEventListener('change',function(e){P.n=+e.target.value;P.stage=999;newProblem();stop();render();});
+document.getElementById('sig').addEventListener('input',function(e){P.sigma=+e.target.value;document.getElementById('sigv').textContent=P.sigma.toFixed(3);render();});
+document.getElementById('bNew').addEventListener('click',function(){newProblem();render();});
+document.getElementById('bInj').addEventListener('click',inject);
+document.getElementById('bClr').addEventListener('click',function(){P.forced={};P.sel=null;render();});
+document.getElementById('bPlay').addEventListener('click',play);
+document.getElementById('bPrev').addEventListener('click',function(){stop();P.stage=Math.max(0,Math.min(P.stage,stages().length-1)-1);apply();scrollCard();});
+document.getElementById('bNext').addEventListener('click',function(){stop();P.stage=Math.min(stages().length-1,P.stage+1);apply();scrollCard();});
+document.getElementById('bAll').addEventListener('click',function(){stop();P.stage=stages().length-1;apply();});
+newProblem();render();
+window.__pnlc={run:run,trial:trial,P:P,get M(){return M;}};
+})();
+</script>
+</body>
+</html>
