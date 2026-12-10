@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PNLc Beat Lab: numbers as frequencies</title>
+<meta name="claude:search" content="A slider lab for doing integer arithmetic with frequencies: tones at integer multiples of one base frequency, a mixer whose beat lands on the sum or difference, a sampler whose aliasing is the modulus, and a filter-bank readout, run through sixteen inputs in five clock lanes with a noise, phase-wander and window-length study.">
+<style>
+:root{--bg:#f6f5f1;--ink:#1d2327;--mut:#5d6870;--line:#cfd3d1;--card:#ffffff;--acc:#0f6e56;--bad:#b42318;--ok:#2e7d32;--a:#7f77dd;--b:#ba7517;--s:#1d9e75;--d:#d85a30;--L0:#1d9e75;--L1:#7f77dd;--L2:#d85a30;--L3:#ba7517;--L4:#378add}
+@media (prefers-color-scheme:dark){:root{--bg:#14181a;--ink:#e6eae8;--mut:#9aa6ab;--line:#3a4347;--card:#1c2124;--acc:#4cc9a0;--bad:#ff8a7a;--ok:#7ccf84;--a:#9a93f0;--b:#e0a03a;--s:#3ec79a;--d:#f08a5d;--L0:#3ec79a;--L1:#9a93f0;--L2:#f08a5d;--L3:#e0a03a;--L4:#5aa7f0;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px 14px 60px}
+h1{font-size:21px;line-height:1.2;margin:0 0 6px}
+h2{font-size:16px;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 12px;font-size:14px}
+.num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.ctl{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0;border-bottom:1px solid var(--line);margin-bottom:12px}
+.g{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 16px}
+@media (min-width:700px){.g{grid-template-columns:repeat(4,1fr)}}
+.g label{display:grid;grid-template-columns:1fr auto;grid-template-areas:'cap val' 'sl sl';gap:0 6px;align-items:end;font-size:12px;color:var(--mut);line-height:1.2}
+.g label input[type=range],.g label select{grid-area:sl;margin:0;height:22px;width:100%}
+.g label input[type=range]{accent-color:var(--acc);padding:0}
+.g label select{padding:2px 6px}
+.g label .v{grid-area:val;font-size:12px;color:var(--ink)}
+button,select{font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:7px;padding:5px 10px;cursor:pointer}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+@media (prefers-color-scheme:dark){button.pri{color:#06241b}}
+.card{border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 12px;background:var(--card)}
+.card p{margin:0 0 8px;color:var(--mut);font-size:14px}
+.card p b,.card li b{color:var(--ink)}
+svg{display:block;max-width:100%;height:auto}
+.kv{font-size:13px;color:var(--mut);line-height:1.7}
+.kv b{color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.good{color:var(--ok)}.badc{color:var(--bad)}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mut);margin-top:6px}
+.lg i{display:inline-block;width:18px;height:0;border-top:3px solid;margin-right:5px;vertical-align:3px}
+ul{margin:4px 0 0;padding-left:18px;color:var(--mut);font-size:14px}
+li{margin:3px 0}
+.bar{display:grid;grid-template-columns:140px 1fr 52px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+.bar .t{height:14px;background:var(--line);border-radius:7px;overflow:hidden}
+.bar .f{display:block;height:100%}
+table{border-collapse:collapse;font-size:13px;width:100%}
+td,th{border-top:1px solid var(--line);padding:4px 6px;text-align:right}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--mut);font-weight:500;border-top:0}
+.loc{padding:8px 0 2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Beat lab: numbers as frequencies</h1>
+<p class="sub">Write each integer as a tone at that many times a base frequency f₀. Mixing two tones puts a beat at their difference and a line at their sum, so the mixer does integer arithmetic. A sampler running at m·f₀ folds every frequency to its remainder mod m (that folding is aliasing). A bank of m narrow filters then reads the answer as one lit line. Idealised model: ideal complex mixers, independent noise.</p>
+
+<section class="card"><h2>1 · Two tones and a mixer</h2>
+<div class="g loc">
+<label>Tone a (× f₀)<input id="ra" type="range" min="0" max="30" value="12"><span class="v num" id="va"></span></label>
+<label>Tone b (× f₀)<input id="rb" type="range" min="0" max="30" value="7"><span class="v num" id="vb"></span></label>
+<label>Caesar shift c on b<input id="rc" type="range" min="0" max="10" value="0"><span class="v num" id="vc"></span></label>
+<label>Lane size m<select id="rm"><option>5</option><option selected>7</option><option>8</option><option>9</option><option>11</option></select></label>
+</div>
+<div id="c1"></div></section>
+
+<div class="ctl">
+<div class="g">
+<label>Window (cycles of f₀)<input id="rk" type="range" min="1" max="64" value="16"><span class="v num" id="vk"></span></label>
+<label>White noise per sample<input id="rn" type="range" min="0" max="6" step="0.1" value="3"><span class="v num" id="vn"></span></label>
+<label>Phase wander (rad/√cycle)<input id="rw" type="range" min="0" max="0.6" step="0.01" value="0.1"><span class="v num" id="vw"></span></label>
+<label>Static phase error (rad)<input id="rs" type="range" min="0" max="1.5" step="0.05" value="0.3"><span class="v num" id="vs"></span></label>
+<label>Amplitude twitch<input id="rt" type="range" min="0" max="1" step="0.02" value="0.2"><span class="v num" id="vt"></span></label>
+<label>Detector range<select id="rr"><option value="225">225 values</option><option value="1000" selected>1,000 values</option><option value="5000">5,000 values</option><option value="27720">27,720 (all)</option></select></label>
+<div style="display:flex;align-items:end"><button id="bRoll" class="pri" style="width:100%">New problem + noise</button></div>
+<div style="display:flex;align-items:end"><button id="bSw" style="width:100%">Sweep the window</button></div>
+</div>
+</div>
+
+<div id="out"></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var D=[5,7,8,9,11],TAU=2*Math.PI,COL=['var(--L0)','var(--L1)','var(--L2)','var(--L3)','var(--L4)'],NMIX=16;
+var $=function(i){return document.getElementById(i);};
+var mod=function(a,m){return((a%m)+m)%m;};
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(r){var u=0,v;while(!u)u=r();v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(TAU*v);}
+var S={a:12,b:7,c:0,m:7,K:16,sn:3,wd:0.1,st:0.3,at:0.2,R:1000,roll:1,mc:null,sw:null,busy:false,prob:null,lanes:null};
+var CT={},ST={};D.forEach(function(m){CT[m]=[];ST[m]=[];for(var k=0;k<m;k++){CT[m].push(Math.cos(TAU*k/m));ST[m].push(Math.sin(TAU*k/m));}});
+function fmt(x,d){return (x<0?'−':'')+Math.abs(x).toFixed(d===undefined?2:d);}
+function newProblem(r){var x=[],w=[],y=0;for(var i=0;i<NMIX;i++){x.push(Math.floor(r()*15)-7);w.push(Math.floor(r()*3)-1);y+=x[i]*w[i];}return{x:x,w:w,y:y};}
+function laneS(pr,m){var s=0;for(var i=0;i<NMIX;i++)s+=mod(pr.w[i]*pr.x[i],m);return s;}
+/* one lane: sampler at m*f0 over K cycles, then a DFT bank of m filters. Returns power shares P[0..m-1] and info */
+function laneSpec(m,Ssum,K,sn,wd,st,at,r){
+  var Ns=K*m,off=st*Math.sqrt(NMIX)*gauss(r),th=0,stp=wd*Math.sqrt(NMIX)*Math.sqrt(1/m),re=[],im=[],j,n;
+  for(j=0;j<m;j++){re.push(0);im.push(0);}
+  var ct=CT[m],sT=ST[m],h=sn/Math.SQRT2;
+  for(n=0;n<Ns;n++){
+    if(n)th+=stp*gauss(r);
+    var amp=1+at*gauss(r),ph=TAU*((Ssum*n)%m)/m+off+th;
+    var zr=amp*Math.cos(ph)+h*gauss(r),zi=amp*Math.sin(ph)+h*gauss(r);
+    for(j=0;j<m;j++){var k=(j*n)%m;re[j]+=zr*ct[k]+zi*sT[k];im[j]+=zi*ct[k]-zr*sT[k];}
+  }
+  var P=[],tot=0;for(j=0;j<m;j++){var p=(re[j]*re[j]+im[j]*im[j])/(Ns*Ns);P.push(p);tot+=p;}
+  return{P:P,tot:tot,off:off,wander:wd*Math.sqrt(NMIX)*Math.sqrt(K)};
+}
+function argmax(a){var b=-1e9,bi=0;for(var i=0;i<a.length;i++)if(a[i]>b+1e-15){b=a[i];bi=i;}return bi;}
+function decode(Ps,R){
+  var H=Math.floor(R/2),hard=[],sh=[],i,j;
+  for(i=0;i<5;i++){hard.push(argmax(Ps[i]));var t=0;for(j=0;j<Ps[i].length;j++)t+=Ps[i][j];sh.push(Ps[i].map(function(p){return p/(t||1);}));}
+  var bh=-1,vh=-H,bs=-1e9,vs=-H;
+  for(var v=-H;v<=H;v++){
+    var c=0,sc=0;
+    for(i=0;i<5;i++){var k=mod(v,D[i]);if(k===hard[i])c++;sc+=sh[i][k];}
+    if(c>bh){bh=c;vh=v;}
+    if(sc>bs+1e-12){bs=sc;vs=v;}
+  }
+  return{hard:vh,soft:vs,lanes:hard};
+}
+function runRows(T,K,sn,wd,st,at,R,seed){
+  var r=mulberry(seed),okh=0,oks=0;
+  for(var t=0;t<T;t++){
+    var pr=newProblem(r),Ps=[];
+    for(var i=0;i<5;i++){Ps.push(laneSpec(D[i],laneS(pr,D[i]),K,sn,wd,st,at,r).P);}
+    var d=decode(Ps,R);if(d.hard===pr.y)okh++;if(d.soft===pr.y)oks++;
+  }
+  return{hard:100*okh/T,soft:100*oks/T};
+}
+/* --- card 1 drawing --- */
+function card1(){
+  var a=S.a,b=S.b+S.c,m=S.m,sum=a+b,diff=Math.abs(a-b),XM=Math.max(60,sum+4),W=340,H=120,pl=8,sx=function(f){return pl+(W-2*pl)*f/XM;};
+  var s='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" role="img" aria-label="Mixer output spectrum"><line x1="'+pl+'" y1="92" x2="'+(W-pl)+'" y2="92" stroke="var(--line)"/>';
+  for(var f=0;f<=XM;f+=10)s+='<text x="'+sx(f)+'" y="108" font-size="9.5" text-anchor="middle" fill="var(--mut)">'+f+'</text>';
+  for(var g=0;g<=XM;g+=m)s+='<line x1="'+sx(g)+'" y1="88" x2="'+sx(g)+'" y2="96" stroke="var(--mut)" stroke-width="1"/>';
+  var line=function(f,col,hgt,lab){return '<line x1="'+sx(f)+'" y1="92" x2="'+sx(f)+'" y2="'+(92-hgt)+'" stroke="'+col+'" stroke-width="5" stroke-linecap="round"/><text x="'+sx(f)+'" y="'+(92-hgt-4)+'" font-size="10.5" text-anchor="middle" fill="'+col+'">'+lab+'</text>';};
+  s+=line(a,'var(--a)',40,'a');s+=line(b,'var(--b)',40,'b');
+  if(diff!==a&&diff!==b)s+=line(diff,'var(--d)',62,'beat');else s+=line(diff,'var(--d)',62,'beat');
+  s+=line(sum,'var(--s)',62,'sum');
+  s+='</svg>';
+  var fold=function(v){return mod(v,m);};
+  var bins='<svg viewBox="0 0 '+W+' 70" width="'+W+'" role="img" aria-label="After the sampler: '+m+' bins">';
+  var bw=Math.min(40,(W-2*pl)/m);for(var k=0;k<m;k++){bins+='<rect x="'+(pl+k*bw)+'" y="22" width="'+(bw-3)+'" height="26" rx="3" fill="none" stroke="var(--line)"/><text x="'+(pl+k*bw+(bw-3)/2)+'" y="64" font-size="10" text-anchor="middle" fill="var(--mut)">'+k+'</text>';}
+  var mk=function(v,col,yo,t){var k=fold(v);return '<circle cx="'+(pl+k*bw+(bw-3)/2)+'" cy="'+(35+yo)+'" r="5" fill="'+col+'"/>';};
+  bins+=mk(a,'var(--a)',-5,'a')+mk(b,'var(--b)',5,'b')+mk(sum,'var(--s)',0,'s')+mk(diff,'var(--d)',0,'d')+'<text x="'+pl+'" y="12" font-size="10.5" fill="var(--mut)">folded to remainders mod '+m+'</text></svg>';
+  return '<p>A mixer multiplies the two tones. The product has a line at <b style="color:var(--d)">|a − b|</b> (the beat) and at <b style="color:var(--s)">a + b</b>. Here a = '+a+', b = '+S.b+(S.c?' + shift '+S.c+' = '+b:'')+', so the beat is at <b>'+diff+'</b> and the sum at <b>'+sum+'</b>. Add the Caesar shift to slide b by a whole integer and watch both lines move by exactly that amount.</p>'+s+
+  '<p style="margin-top:6px">Sampling at '+m+' × f₀ folds each frequency down to its remainder. Beat '+diff+' → bin <b>'+fold(diff)+'</b>, sum '+sum+' → bin <b>'+fold(sum)+'</b>. That is the same answer as ('+a+' + '+b+') mod '+m+' = '+fold(sum)+'. <b>The fold is the modulus.</b></p>'+bins+
+  '<p class="kv" style="margin-top:6px">An ideal mixer gives both lines; an image-reject (I/Q) mixer keeps only the sum. Real mixers also leak extra products, which each stage would need to filter.</p>';
+}
+/* --- card 2: one lane, sixteen inputs --- */
+function lanesNow(){
+  var r=mulberry(S.roll*911+3);S.prob=newProblem(r);S.lanes=[];
+  for(var i=0;i<5;i++){var ssum=laneS(S.prob,D[i]);S.lanes.push({m:D[i],S:ssum,res:laneSpec(D[i],ssum,S.K,S.sn,S.wd,S.st,S.at,r)});}
+}
+function card2(){
+  var m=S.m,li=D.indexOf(m),L=S.lanes[li],P=L.res.P,tot=L.res.tot,tr=mod(L.S,m),got=argmax(P);
+  var W=340,H=150,pl=8,bw=Math.min(44,(W-2*pl)/m),s='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" role="img" aria-label="Filter bank output for lane '+m+'">';
+  var mx=Math.max.apply(null,P)||1;
+  for(var k=0;k<m;k++){var hh=110*P[k]/Math.max(mx,0.2*0+mx),x=pl+k*bw;s+='<rect x="'+x+'" y="'+(122-hh)+'" width="'+(bw-4)+'" height="'+hh+'" rx="3" fill="'+(k===got?COL[li]:'var(--line)')+'" opacity="'+(k===got?1:.8)+'"/>'+(k===tr?'<rect x="'+(x-1)+'" y="10" width="'+(bw-2)+'" height="118" rx="4" fill="none" stroke="var(--ink)" stroke-dasharray="3 3"/>':'')+'<text x="'+(x+(bw-4)/2)+'" y="140" font-size="10" text-anchor="middle" fill="var(--mut)">'+k+'</text>';}
+  s+='</svg>';
+  var ok=got===tr,share=P[got]/tot;
+  return '<p>Sixteen inputs enter lane <b>'+m+'</b>, each as a tone at its residue (the one-hot residue wire picks which line of a shared comb goes in). Sixteen mixers in a chain put the beat at the <b>sum of the residues</b>, <b class="num">'+L.S+'</b> × f₀, and the sampler folds it to <b class="num">'+tr+'</b>. The filter bank has '+m+' filters. The lit one is the lane\'s answer; the dashed box is the true one.</p>'+s+
+  '<p class="kv"><b>Reads:</b> filter '+got+' · <b>true:</b> '+tr+' · '+(ok?'<span class="good"><b>correct</b></span>':'<span class="badc"><b>wrong</b></span>')+' · winning filter holds <b>'+(100*share).toFixed(0)+'%</b> of the power.<br>Static phase error in the chain this run: <b class="num">'+fmt(L.res.off)+' rad</b> (no effect on which filter lights). Phase wander over the window: about <b class="num">'+fmt(L.res.wander)+' rad</b> (this one blurs the line).</p>';
+}
+function card3(){
+  var Ps=S.lanes.map(function(l){return l.res.P;}),d=decode(Ps,S.R),y=S.prob.y,rows='';
+  S.lanes.forEach(function(l,i){var tr=mod(l.S,l.m),ok=d.lanes[i]===tr;rows+='<tr><td><span style="color:'+COL[i]+'">●</span> '+l.m+'</td><td class="num">'+tr+'</td><td class="num" style="color:'+(ok?'var(--ink)':'var(--bad)')+'">'+d.lanes[i]+'</td></tr>';});
+  return '<p>All five lanes together give one 16-input row. <b>True answer y = <span class="num">'+y+'</span>.</b> Hard readout (each lane\'s lit filter, then count agreeing lanes): <b class="num">'+d.hard+'</b> '+(d.hard===y?'<span class="good"><b>correct</b></span>':'<span class="badc"><b>wrong</b></span>')+'. Soft readout (each lane\'s whole filter spectrum, scored by power share): <b class="num">'+d.soft+'</b> '+(d.soft===y?'<span class="good"><b>correct</b></span>':'<span class="badc"><b>wrong</b></span>')+'.</p><table><tr><th>Lane</th><th>true residue</th><th>lit filter</th></tr>'+rows+'</table><div id="board" style="margin-top:10px"></div>';
+}
+/* --- scoreboard --- */
+function lineChart(xs,series){
+  var W=340,H=210,pl=34,pb=26,pt=8,sx=function(i){return pl+(W-pl-8)*(xs.length>1?i/(xs.length-1):0);},sy=function(v){return pt+(H-pt-pb)*(1-v/100);};
+  var s='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" role="img" aria-label="Exact rate vs window">';
+  for(var g=0;g<=100;g+=25)s+='<line x1="'+pl+'" y1="'+sy(g)+'" x2="'+(W-8)+'" y2="'+sy(g)+'" stroke="var(--line)"/><text x="'+(pl-5)+'" y="'+(sy(g)+4)+'" font-size="10" text-anchor="end" fill="var(--mut)">'+g+'</text>';
+  xs.forEach(function(x,i){s+='<text x="'+sx(i)+'" y="'+(H-10)+'" font-size="9.5" text-anchor="middle" fill="var(--mut)">'+x+'</text>';});
+  s+='<text x="'+(W/2)+'" y="'+H+'" font-size="10" text-anchor="middle" fill="var(--mut)">window (cycles of f₀)</text>';
+  series.forEach(function(se){var d='';se.ys.forEach(function(v,i){d+=(i?'L':'M')+sx(i).toFixed(1)+','+sy(v).toFixed(1);});s+='<path d="'+d+'" fill="none" stroke="'+se.col+'" stroke-width="2.2"'+(se.dash?' stroke-dasharray="'+se.dash+'"':'')+'/>';});
+  return s+'</svg><div class="lg">'+series.map(function(se){return '<span><i style="border-color:'+se.col+(se.dash?';border-top-style:dashed':'')+'"></i>'+se.name+'</span>';}).join('')+'</div>';
+}
+var VARS=[['Current settings','var(--acc)','',function(){return[S.sn,S.wd];}],['No wander','var(--L1)','6 3',function(){return[S.sn,0];}],['No noise','var(--L3)','6 3',function(){return[0,S.wd];}],['Neither','var(--L0)','',function(){return[0,0];}]];
+function sweep(){
+  if(S.busy)return;S.busy=true;
+  var xs=[1,2,4,8,16,32,64],res=VARS.map(function(){return[];}),i=0;S.sw={xs:xs,res:res,done:0};renderBoard();
+  (function step(){
+    if(i>=xs.length){S.busy=false;renderBoard();return;}
+    VARS.forEach(function(v,k){var p=v[3](),r=runRows(70,xs[i],p[0],p[1],S.st,S.at,S.R,70+i);res[k].push(r.soft);});
+    i++;S.sw.done=i;renderBoard();setTimeout(step,10);
+  })();
+}
+function renderBoard(){
+  var el=$('board');if(!el)return;var h='';
+  if(S.mc===null)h='<p>Running…</p>';
+  else h='<div class="bar"><span>Hard readout</span><span class="t"><span class="f" style="width:'+S.mc.hard.toFixed(1)+'%;background:var(--L2)"></span></span><span class="num">'+S.mc.hard.toFixed(1)+'%</span></div><div class="bar"><span>Soft readout</span><span class="t"><span class="f" style="width:'+S.mc.soft.toFixed(1)+'%;background:var(--acc)"></span></span><span class="num">'+S.mc.soft.toFixed(1)+'%</span></div><div class="kv">100 fresh random rows at these settings (16 inputs, 5 lanes), decoded over '+S.R+' candidate values.</div>';
+  if(S.sw){var sw=S.sw,n=sw.done;h+='<div style="margin-top:10px"><div class="kv"><b>Exact answer vs window length</b> (soft readout; 70 rows a point)</div>'+lineChart(sw.xs.slice(0,Math.max(n,1)),VARS.map(function(v,k){return{name:v[0],col:v[1],dash:v[2],ys:sw.res[k].slice(0,n)};}))+(n<sw.xs.length?'<div class="kv">running '+n+' of '+sw.xs.length+'…</div>':'')+'</div>';}
+  el.innerHTML=h;
+}
+var mcT=null;
+function scheduleMC(){clearTimeout(mcT);mcT=setTimeout(function(){S.mc=runRows(100,S.K,S.sn,S.wd,S.st,S.at,S.R,9);renderBoard();},180);}
+function build(){
+  $('out').innerHTML='<section class="card"><h2>2 · One lane, sixteen inputs</h2><div id="c2"></div></section><section class="card"><h2>3 · The whole row, and does it survive?</h2><div id="c3"></div></section>'+
+  '<section class="card"><h2>4 · What to notice</h2><ul><li><b>Static phase error does nothing.</b> Slide it to the maximum: the lit filter does not move, because a constant phase offset does not change a frequency. In the phase lab the same error moved the answer directly.</li><li><b>Amplitude twitch barely matters.</b> Frequency does not care how big the wave is.</li><li><b>Phase wander is the enemy.</b> It smears the line across neighbouring filters. Watch the sweep: a longer window averages white noise away but gives wander more time to smear, so there is a best window.</li><li><b>Time is the price.</b> Telling adjacent filters apart needs a window of many cycles of f₀. A longer window is a slower answer.</li></ul></section>'+
+  '<section class="card"><h2>5 · Where the energy would go (a count, not a measurement)</h2><p>Energy follows the <b>active</b> parts, so a useful yardstick is active elements per multiply-accumulate. A row has 16 of them. My rough counts:</p><table><tr><th>Design</th><th>Active elements per row</th><th>Per MAC</th></tr><tr><td>Switch-add + snap</td><td class="num">75 snaps</td><td class="num">≈ 5</td></tr><tr><td>Phase adder or beat chain</td><td class="num">300 multipliers + readout</td><td class="num">≈ 19+</td></tr><tr><td>Delay-line chain</td><td class="num">~0 until readout, plus tap switches</td><td class="num">?</td></tr></table><p style="margin-top:8px">So the leanest designs are the ones where the adds are passive, which is a reason to keep looking for a passive mixer or the delay-line chain. None of these labs measures energy. That needs a circuit-level model or a bench measurement, and it is the next honest step toward the efficiency goal.</p></section>';
+}
+function refresh(){
+  lanesNow();
+  $('c1').innerHTML=card1();$('c2').innerHTML=card2();$('c3').innerHTML=card3();renderBoard();
+  $('va').textContent=S.a;$('vb').textContent=S.b;$('vc').textContent='+'+S.c;$('vk').textContent=S.K;$('vn').textContent=S.sn.toFixed(2);$('vw').textContent=S.wd.toFixed(3);$('vs').textContent=S.st.toFixed(2);$('vt').textContent=S.at.toFixed(2);
+  scheduleMC();
+}
+[['ra','a'],['rb','b'],['rc','c'],['rk','K'],['rn','sn'],['rw','wd'],['rs','st'],['rt','at']].forEach(function(b){$(b[0]).addEventListener('input',function(e){S[b[1]]=+e.target.value;refresh();});});
+$('rm').addEventListener('change',function(e){S.m=+e.target.value;refresh();});
+$('rr').addEventListener('change',function(e){S.R=+e.target.value;refresh();});
+$('bRoll').addEventListener('click',function(){S.roll++;refresh();});
+$('bSw').addEventListener('click',sweep);
+build();refresh();
+window.__beat={runRows:runRows,S:S,laneSpec:laneSpec,decode:decode};
+})();
+</script>
+</body>
+</html>
