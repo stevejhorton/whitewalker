@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PNLc Delay-Line Lab: one line, five tones</title>
+<meta name="claude:search" content="A slider lab for a single passive delay line carrying five tones of different periods (5, 7, 8, 9, 11 unit delays). The delay is the number; each tone's phase is that number mod its period; a decoder recovers the number from the five phases. Sliders for delay, phase-read noise, common delay error, dispersion and loss, with waveform views, a decode table and a Monte Carlo sweep.">
+<style>
+:root{--bg:#f6f5f1;--ink:#1d2327;--mut:#5d6870;--line:#cfd3d1;--card:#ffffff;--acc:#0f6e56;--bad:#b42318;--ok:#2e7d32;--L0:#1d9e75;--L1:#7f77dd;--L2:#d85a30;--L3:#ba7517;--L4:#378add}
+@media (prefers-color-scheme:dark){:root{--bg:#14181a;--ink:#e6eae8;--mut:#9aa6ab;--line:#3a4347;--card:#1c2124;--acc:#4cc9a0;--bad:#ff8a7a;--ok:#7ccf84;--L0:#3ec79a;--L1:#9a93f0;--L2:#f08a5d;--L3:#e0a03a;--L4:#5aa7f0;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px 14px 60px}
+h1{font-size:21px;line-height:1.2;margin:0 0 6px}
+h2{font-size:16px;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 12px;font-size:14px}
+.num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.ctl{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0;border-bottom:1px solid var(--line);margin-bottom:12px}
+.ctl .g{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 16px}
+@media (min-width:700px){.ctl .g{grid-template-columns:repeat(4,1fr)}}
+.ctl label{display:grid;grid-template-columns:1fr auto;grid-template-areas:'cap val' 'sl sl';gap:0 6px;align-items:end;font-size:12px;color:var(--mut);line-height:1.2}
+.ctl label input[type=range],.ctl label select{grid-area:sl;margin:0;height:22px;width:100%}
+.ctl label input[type=range]{accent-color:var(--acc);padding:0}
+.ctl label select{padding:2px 6px}
+.ctl label .v{grid-area:val;font-size:12px;color:var(--ink)}
+button,select{font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:7px;padding:5px 10px;cursor:pointer}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+@media (prefers-color-scheme:dark){button.pri{color:#06241b}}
+.card{border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 12px;background:var(--card)}
+.card p{margin:0 0 8px;color:var(--mut);font-size:14px}
+.card p b,.card li b{color:var(--ink)}
+svg{display:block;max-width:100%;height:auto}
+.kv{font-size:13px;color:var(--mut);line-height:1.7}
+.kv b{color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.good{color:var(--ok)}.badc{color:var(--bad)}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mut);margin-top:6px}
+.lg i{display:inline-block;width:18px;height:0;border-top:3px solid;margin-right:5px;vertical-align:3px}
+ul{margin:4px 0 0;padding-left:18px;color:var(--mut);font-size:14px}
+li{margin:3px 0}
+.bar{display:grid;grid-template-columns:140px 1fr 52px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+.bar .t{height:14px;background:var(--line);border-radius:7px;overflow:hidden}
+.bar .f{display:block;height:100%}
+table{border-collapse:collapse;font-size:13px;width:100%}
+td,th{border-top:1px solid var(--line);padding:4px 6px;text-align:right}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--mut);font-weight:500;border-top:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Delay-line lab: one line, five tones</h1>
+<p class="sub">One passive delay line, <b>N</b> unit delays long. Five tones go in together, with periods of 5, 7, 8, 9 and 11 unit delays. Each tone comes out shifted by N of those units, so its phase reads N mod its period. The line is the adder, the tones are the lanes, and the decoder is the same one as before. Idealised model: independent phase noise, one common delay error, dispersion and loss.</p>
+
+<div class="ctl">
+<div class="g">
+<label>Delay N (units)<input id="rn" type="range" min="0" max="400" value="65"><span class="v num" id="vn"></span></label>
+<label>Phase-read noise (rad)<input id="rs" type="range" min="0" max="0.2" step="0.005" value="0.05"><span class="v num" id="vs"></span></label>
+<label>Common delay error (units)<input id="rd" type="range" min="0" max="1" step="0.02" value="0.1"><span class="v num" id="vd"></span></label>
+<label>Dispersion (% delay spread)<input id="rk" type="range" min="0" max="2" step="0.01" value="0.3"><span class="v num" id="vk"></span></label>
+<label>Loss (dB per 100 units)<input id="rl" type="range" min="0" max="10" step="0.1" value="3"><span class="v num" id="vl"></span></label>
+<label>Detector range<select id="rr"><option value="225">225 values</option><option value="1000" selected>1,000 values</option><option value="5000">5,000 values</option><option value="27720">27,720 (all)</option></select></label>
+<div style="display:flex;align-items:end"><button id="bRoll" class="pri" style="width:100%">Roll new noise</button></div>
+<div style="display:flex;align-items:end"><button id="bSw" style="width:100%">Sweep the length</button></div>
+</div>
+</div>
+
+<div id="out"></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var D=[5,7,8,9,11],TAU=2*Math.PI,COL=['var(--L0)','var(--L1)','var(--L2)','var(--L3)','var(--L4)'];
+var $=function(i){return document.getElementById(i);};
+var mod=function(a,m){return((a%m)+m)%m;};
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(r){var u=0,v;while(!u)u=r();v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(TAU*v);}
+var S={N:65,sig:0.05,dly:0.1,kap:0.3,loss:3,R:1000,roll:1,Z:null,mc:null,sw:null,busy:false};
+function newZ(){var r=mulberry(S.roll*733+9);S.Z=[];for(var i=0;i<6;i++)S.Z.push(gauss(r));}
+var CS=D.map(function(m){var c=[],s=[];for(var k=0;k<m;k++){c.push(Math.cos(TAU*k/m));s.push(Math.sin(TAU*k/m));}return[c,s];});
+function decode(pos,R){
+  var cp=[],sp=[],i;
+  for(i=0;i<5;i++){cp.push(Math.cos(TAU*pos[i]/D[i]));sp.push(Math.sin(TAU*pos[i]/D[i]));}
+  var best=-1e9,bn=0;
+  for(var n=0;n<R;n++){var sc=0;for(i=0;i<5;i++){var k=n%D[i];sc+=cp[i]*CS[i][0][k]+sp[i]*CS[i][1][k];}if(sc>best+1e-12){best=sc;bn=n;}}
+  return bn;
+}
+/* what the receiver measures for tone i, in units of delay (marks) */
+function measure(N,sig,dly,kap,loss,z,zd){
+  var amp=Math.pow(10,-loss*N/100/20),out=[];
+  for(var i=0;i<5;i++){
+    var m=D[i],disp=N*kap/100*(8/m-1)*1,sg=sig/amp; /* sg: effective phase noise, rad */
+    out.push(N+disp+dly*zd+sg*m/TAU*z[i]);
+  }
+  return out;
+}
+function fmt(x,d){return (x<0?'−':'')+Math.abs(x).toFixed(d===undefined?2:d);}
+function runMC(N,sig,dly,kap,loss,R,trials,seed){
+  var r=mulberry(seed),ok=0;
+  for(var t=0;t<trials;t++){
+    var z=[];for(var i=0;i<5;i++)z.push(gauss(r));var zd=gauss(r);
+    if(decode(measure(N,sig,dly,kap,loss,z,zd),Math.max(R,N+1))===N)ok++;}
+  return 100*ok/trials;
+}
+/* --- drawings --- */
+function waves(){
+  var W=340,pw=30,rowH=26,pad=14,N=S.N,amp=function(x){return Math.pow(10,-S.loss*x/100/20);};
+  var panels=[{x0:0,x1:Math.min(24,Math.max(N,6)),lab:'Input end: all five tones launched together, in step'},{x0:Math.max(0,N-24),x1:Math.max(N,6),lab:'Output end: each tone has slipped by N = '+N+' units'}];
+  var H=panels.length*(5*rowH+pad+8)+4,s='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" role="img" aria-label="Five tones at the input and output of the line">',y=0;
+  panels.forEach(function(pn){
+    s+='<text x="4" y="'+(y+11)+'" font-size="11" fill="var(--mut)">'+pn.lab+'</text>';
+    var top=y+pad+4,sx=function(x){return 6+(W-12)*(x-pn.x0)/(pn.x1-pn.x0);};
+    for(var g=Math.ceil(pn.x0);g<=pn.x1;g++)s+='<line x1="'+sx(g)+'" y1="'+top+'" x2="'+sx(g)+'" y2="'+(top+5*rowH)+'" stroke="var(--line)" stroke-width="'+(g%5===0?1:.5)+'" opacity="'+(g%5===0?.9:.5)+'"/>';
+    for(var i=0;i<5;i++){
+      var yc=top+rowH*(i+0.5),m=D[i],d='';
+      for(var k=0;k<=170;k++){var x=pn.x0+(pn.x1-pn.x0)*k/170;d+=(k?'L':'M')+sx(x).toFixed(1)+','+(yc-9*amp(x)*Math.sin(TAU*(x)/m)).toFixed(1);}
+      s+='<path d="'+d+'" fill="none" stroke="'+COL[i]+'" stroke-width="1.6"/><text x="'+(W-4)+'" y="'+(yc+3)+'" font-size="9.5" text-anchor="end" fill="'+COL[i]+'">'+m+'</text>';
+    }
+    y+=5*rowH+pad+8;
+  });
+  return s+'</svg>';
+}
+function readout(){
+  var N=S.N;if(N<1)return '<p>Set the delay above zero.</p>';
+  var pos=measure(N,S.sig,S.dly,S.kap,S.loss,S.Z,S.Z[5]),R=Math.max(S.R,N+1),n=decode(pos,R),ok=n===N;
+  var amp=Math.pow(10,-S.loss*N/100/20);
+  var rows='';D.forEach(function(m,i){var err=pos[i]-N,bad=Math.abs(err)>0.5;rows+='<tr><td><span style="color:'+COL[i]+'">●</span> '+m+'</td><td class="num">'+mod(N,m)+'</td><td class="num">'+fmt(mod(pos[i],m),2)+'</td><td class="num" style="color:'+(bad?'var(--bad)':'var(--ink)')+'">'+fmt(err,2)+'</td></tr>';});
+  return '<p><b>True delay:</b> <b class="num">'+N+'</b>. <b>Decoded:</b> <b class="num">'+n+'</b> '+(ok?'<span class="good"><b>correct</b></span>':'<span class="badc"><b>wrong</b></span>')+' (best match among '+R+' candidates). Signal left at the output: <b class="num">'+(100*amp).toFixed(0)+'%</b>.</p><table><tr><th>Tone period</th><th>ideal reads</th><th>measured</th><th>error (units)</th></tr>'+rows+'</table><p class="kv" style="margin-top:8px">A tone is wrong by more than 0.5 unit when its error is red. The <b>common delay error</b> is the same size in every tone. <b>Dispersion</b> is a different size per tone and grows with N. <b>Loss</b> shrinks the signal, so the same receiver noise is a bigger phase error.</p>';
+}
+function lineChart(xs,series){
+  var W=340,H=210,pl=34,pb=26,pt=8,sx=function(i){return pl+(W-pl-8)*(xs.length>1?i/(xs.length-1):0);},sy=function(v){return pt+(H-pt-pb)*(1-v/100);};
+  var s='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" role="img" aria-label="Exact rate vs delay length">';
+  for(var g=0;g<=100;g+=25)s+='<line x1="'+pl+'" y1="'+sy(g)+'" x2="'+(W-8)+'" y2="'+sy(g)+'" stroke="var(--line)"/><text x="'+(pl-5)+'" y="'+(sy(g)+4)+'" font-size="10" text-anchor="end" fill="var(--mut)">'+g+'</text>';
+  xs.forEach(function(x,i){s+='<text x="'+sx(i)+'" y="'+(H-10)+'" font-size="9.5" text-anchor="middle" fill="var(--mut)">'+x+'</text>';});
+  s+='<text x="'+(W/2)+'" y="'+H+'" font-size="10" text-anchor="middle" fill="var(--mut)">delay N (units)</text>';
+  series.forEach(function(se){var d='';se.ys.forEach(function(v,i){d+=(i?'L':'M')+sx(i).toFixed(1)+','+sy(v).toFixed(1);});s+='<path d="'+d+'" fill="none" stroke="'+se.col+'" stroke-width="2.2"'+(se.dash?' stroke-dasharray="'+se.dash+'"':'')+'/>';});
+  return s+'</svg><div class="lg">'+series.map(function(se){return '<span><i style="border-color:'+se.col+(se.dash?';border-top-style:dashed':'')+'"></i>'+se.name+'</span>';}).join('')+'</div>';
+}
+var VAR=[['Current settings','var(--acc)','',function(){return[S.sig,S.dly,S.kap,S.loss];}],['No loss','var(--L1)','6 3',function(){return[S.sig,S.dly,S.kap,0];}],['No dispersion','var(--L3)','6 3',function(){return[S.sig,S.dly,0,S.loss];}],['Neither','var(--L0)','',function(){return[S.sig,S.dly,0,0];}]];
+function sweep(){
+  if(S.busy)return;S.busy=true;
+  var xs=[10,25,50,100,150,200,300,400],res=VAR.map(function(){return[];}),i=0;
+  S.sw={xs:xs,res:res,done:0};renderBoard();
+  (function step(){
+    if(i>=xs.length){S.busy=false;renderBoard();return;}
+    VAR.forEach(function(v,k){var p=v[3]();res[k].push(runMC(xs[i],p[0],p[1],p[2],p[3],S.R,120,60+i));});
+    i++;S.sw.done=i;renderBoard();setTimeout(step,10);
+  })();
+}
+function renderBoard(){
+  var el=$('board');if(!el)return;var h='';
+  if(S.N<1)h='<p>Set the delay above zero.</p>';
+  else if(S.mc===null)h='<p>Running…</p>';
+  else h='<div class="bar"><span>Exact answer at these settings</span><span class="t"><span class="f" style="width:'+S.mc.toFixed(1)+'%;background:var(--acc)"></span></span><span class="num">'+S.mc.toFixed(1)+'%</span></div><div class="kv">300 fresh noise draws at N = '+S.N+', decoded over '+Math.max(S.R,S.N+1)+' candidates.</div>';
+  if(S.sw){var sw=S.sw,n=sw.done;h+='<div style="margin-top:10px"><div class="kv"><b>Exact answer vs delay length</b>, with and without each impairment (120 draws a point)</div>'+lineChart(sw.xs.slice(0,Math.max(n,1)),VAR.map(function(v,k){return{name:v[0],col:v[1],dash:v[2],ys:sw.res[k].slice(0,n)};}))+(n<sw.xs.length?'<div class="kv">running '+n+' of '+sw.xs.length+'…</div>':'')+'</div>';}
+  el.innerHTML=h;
+}
+var mcT=null;
+function scheduleMC(){clearTimeout(mcT);mcT=setTimeout(function(){if(S.N<1){S.mc=null;}else S.mc=runMC(S.N,S.sig,S.dly,S.kap,S.loss,S.R,300,9);renderBoard();},150);}
+function build(){
+  $('out').innerHTML='<section class="card"><h2>1 · The line and its five tones</h2><p>Each tone is a sine wave with a period of 5, 7, 8, 9 or 11 unit delays. They enter the line in step. After a delay of N units, a tone with period m has slipped by N mod m. Both views show the same five tones; the lower one is the output end. The tones are only one wire, side by side in frequency.</p><div id="wav"></div></section>'+
+   '<section class="card"><h2>2 · Reading the number back</h2><div id="dec"></div></section>'+
+   '<section class="card"><h2>3 · How far can the line go?</h2><p>The decoder takes the five measured phases and picks the delay where they best agree, with partial credit for near-misses. The sweep button shows exact-answer rate against line length, with each impairment switched off in turn, so you can see which one is the limit.</p><div id="board"></div></section>'+
+   '<section class="card"><h2>4 · What to notice</h2><ul><li><b>The line is the adder.</b> Doubling the line adds the two delays. Nothing multiplies, and nothing is switched.</li><li><b>Lane 11 is the weak tone.</b> A fixed phase error in radians is a bigger error in units for a longer period, which is the same effect as before.</li><li><b>Common delay error is harmless to agreement.</b> Every tone is off by the same amount, so the tones agree on a slightly wrong number. It costs only the fraction of a unit itself.</li><li><b>Dispersion is the killer.</b> If the line is slightly faster for some tones than others, each tone ends up off by a different amount that grows with N, and the five phases disagree. A non-dispersive line (coax, for example) matters more than anything.</li><li><b>Loss limits length.</b> A long line is a weak signal, so the phase noise grows. Early delay-line memories re-amplified the pulse every pass, and that costs noise too.</li></ul><p style="margin-top:8px">Not modelled: how an input x becomes a delay of x units, and how the five tones are generated and measured against a reference.</p></section>';
+}
+function refresh(){
+  $('wav').innerHTML=waves();$('dec').innerHTML=readout();
+  $('vn').textContent=S.N;$('vs').textContent=S.sig.toFixed(3);$('vd').textContent=S.dly.toFixed(2);$('vk').textContent=S.kap.toFixed(2)+'%';$('vl').textContent=S.loss.toFixed(1)+' dB';
+  scheduleMC();
+}
+[['rn','N',Number],['rs','sig',Number],['rd','dly',Number],['rk','kap',Number],['rl','loss',Number]].forEach(function(b){$(b[0]).addEventListener('input',function(e){S[b[1]]=b[2](e.target.value);refresh();});});
+$('rr').addEventListener('change',function(e){S.R=+e.target.value;refresh();});
+$('bRoll').addEventListener('click',function(){S.roll++;newZ();refresh();});
+$('bSw').addEventListener('click',sweep);
+newZ();build();refresh();
+window.__dl={runMC:runMC,S:S,measure:measure,decode:decode};
+})();
+</script>
+</body>
+</html>
